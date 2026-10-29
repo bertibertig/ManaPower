@@ -443,6 +443,11 @@ void GlobalMemoryStatus(MEMORYSTATUS *status);
 BOOL GetVersionExA(OSVERSIONINFOA *info);
 LPSTR GetCommandLineA(void);
 HANDLE CreateMutexA(LPSECURITY_ATTRIBUTES attributes, BOOL initialOwner, LPCSTR name);
+typedef unsigned short WCHAR;
+typedef WCHAR *LPWSTR;
+typedef const WCHAR *LPCWSTR;
+/* Windows-1252 text to UTF-16 (the game converts paths for COM). */
+int MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR text, int length, LPWSTR wide, int wideLength);
 /* No DLLs on the Mac: every module and procedure is missing, as on a
    system without them (the game then takes its fallback paths). */
 HMODULE GetModuleHandleA(LPCSTR name);

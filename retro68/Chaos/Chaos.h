@@ -160,7 +160,6 @@ void DirectX_GetVersion(DWORD *version, DWORD *platform); // 0x004B20A0
 int AMStream_Check();                                    // 0x0047CD70
 int Video_Init();                                        // 0x005225B0 (this 0x006BB228)
 void Video_Shutdown();                                   // 0x00522760
-char Movie_Play(const char *path, int x, int y, int flags); // 0x00464A10 (this 0x00681C8C)
 int Spells_Load(const char *file);                       // 0x005615D0
 int Objects_Load(const char *file);                      // 0x005300B0 (this 0x0068DEF0)
 int AI_LoadDecisionData(const char *file);               // 0x00407E60

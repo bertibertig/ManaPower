@@ -76,6 +76,11 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] Hide the Mac arrow cursor in full screen (still visible in QEMU)
 - [ ] Remove the test picture from the first-screen stand-in once real
       screens draw
+- [x] FMV: AMStream + AVI + FFmpeg Indeo 4 + movie PCM; Movie_Play
+      reconstructed; intro plays on host and QEMU
+- [ ] FMV on the PowerBook: frame rate (late frames are not converted),
+      audio sync, YUV conversion cost (Phase 6 decision: keep native
+      decoding or transcode)
 - [ ] DirectInput (keyboard/mouse) — the window procedure ignores mouse
       messages, input comes from DirectInput
 - [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels

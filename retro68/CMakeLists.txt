@@ -27,6 +27,14 @@ set(MANA_PLATFORM_SOURCES
     Platform/win32_ini.c
     Platform/mci_cdaudio.c
     Platform/ddraw.cpp
+    Platform/amstream.cpp
+    Platform/avi.c
+    Platform/pcm.c
+    third_party/indeo4/indeo4.c
+    third_party/indeo4/ivi.c
+    third_party/indeo4/ivi_dsp.c
+    third_party/indeo4/indeo4_api.c
+    third_party/indeo4/compat/ffcompat.c
 )
 # The reconstructed game (C++), one file per original module.
 set(MANA_GAME_SOURCES
@@ -35,6 +43,7 @@ set(MANA_GAME_SOURCES
     Chaos/Prefs.cpp
     Chaos/Screen.cpp
     Chaos/DDraw.cpp
+    Chaos/Movie.cpp
     Chaos/Random.cpp
     # Stand-ins for the modules not reconstructed yet.
     Chaos/Unported.cpp
@@ -48,9 +57,17 @@ set(MANA_INCLUDE_OPTIONS
     "-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/Platform/win32-include")
 set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu99;-Wall;-Wextra;-Wno-unused-parameter")
-# The COM interfaces of DirectDraw are C++.
-set_source_files_properties(Platform/ddraw.cpp PROPERTIES
-    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-Wall;-Wextra;-Wno-unused-parameter")
+# The COM interfaces of DirectDraw and AMStream are C++.
+set_source_files_properties(Platform/ddraw.cpp Platform/amstream.cpp PROPERTIES
+    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-iquote;${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu++98;-Wall;-Wextra;-Wno-unused-parameter")
+# FFmpeg's Indeo 4 decoder (LGPL 2.1+), unchanged, on its compatibility
+# headers. It mixes int and int32_t pointers, which differ in name only
+# (Retro68's int32_t is long).
+set(MANA_INDEO4_SOURCES
+    third_party/indeo4/indeo4.c third_party/indeo4/ivi.c third_party/indeo4/ivi_dsp.c
+    third_party/indeo4/indeo4_api.c third_party/indeo4/compat/ffcompat.c)
+set_source_files_properties(${MANA_INDEO4_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4/compat;-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu99;-O3;-w;-Wno-error=incompatible-pointer-types")
 # The game is MSVC 6 C++ (Latin-1 strings).
 set_source_files_properties(${MANA_GAME_SOURCES} PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-finput-charset=ISO-8859-1;-Wall;-Wno-unused-parameter;-Wno-stringop-truncation")

@@ -119,12 +119,6 @@ void Video_Shutdown()
     UNPORTED("0x00522760", "Video_Shutdown");
 }
 
-char Movie_Play(const char *path, int, int, int)
-{
-    UNPORTED("0x00464A10", "Movie_Play");
-    ManaLog("unported: intro movie %s skipped", path);
-    return 0;
-}
 
 
 

@@ -6,7 +6,9 @@
  * MANA_HOST_SECONDS  close the game window after this many seconds
  * MANA_MCI_DUMP      file that receives the CD audio played (mci_cdaudio.c)
  * MANA_HOST_SHOT     BMP of the primary surface, written when the window
- *                    is closed after MANA_HOST_SECONDS
+ *                    is closed after MANA_HOST_SECONDS, or at
+ * MANA_HOST_SHOT_AT  this many seconds
+ * MANA_HOST_ESCAPE_AT  Escape is pressed (and released 0.2 s later)
  */
 
 #include <stdarg.h>
@@ -87,12 +89,34 @@ static void WriteShot(const char *path)
     ManaLog("host: primary surface %ux%u written to %s", width, height, path);
 }
 
+static double EnvSeconds(const char *name)
+{
+    const char *value = getenv(name);
+    return value && *value ? atof(value) : -1.0;
+}
+
 static void PumpEvents(BOOL wait)
 {
+    static int shotDone, escapeState;
+    double now = (GetTickCount() - gStartTick) / 1000.0;
+    double shotAt = EnvSeconds("MANA_HOST_SHOT_AT"), escapeAt = EnvSeconds("MANA_HOST_ESCAPE_AT");
+
+    if (shotAt >= 0 && !shotDone && now >= shotAt && getenv("MANA_HOST_SHOT")) {
+        WriteShot(getenv("MANA_HOST_SHOT"));
+        shotDone = 1;
+    }
+    if (escapeAt >= 0 && escapeState == 0 && now >= escapeAt) {
+        ManaLog("host: Escape pressed");
+        ManaPostInput(WM_KEYDOWN, VK_ESCAPE, 0x00010001);
+        escapeState = 1;
+    } else if (escapeState == 1 && now >= escapeAt + 0.2) {
+        ManaPostInput(WM_KEYUP, VK_ESCAPE, 0xC0010001);
+        escapeState = 2;
+    }
     if (gRunMilliseconds && !gCloseSent && GetTickCount() - gStartTick >= gRunMilliseconds &&
         ManaMainWindow()) {
         ManaLog("host: %lu ms elapsed, closing the window", (unsigned long)gRunMilliseconds);
-        if (getenv("MANA_HOST_SHOT"))
+        if (getenv("MANA_HOST_SHOT") && EnvSeconds("MANA_HOST_SHOT_AT") < 0)
             WriteShot(getenv("MANA_HOST_SHOT"));
         PostMessageA(ManaMainWindow(), WM_CLOSE, 0, 0);
         gCloseSent = 1;

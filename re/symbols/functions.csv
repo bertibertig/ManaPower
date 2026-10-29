@@ -651,9 +651,9 @@ address,name,module,status,notes
 0x004641E0,,?artifact..effects,unknown,gap
 0x00464350,,?artifact..effects,unknown,gap
 0x004644F0,,?artifact..effects,unknown,gap
-0x004646F0,,?artifact..effects,unknown,gap
-0x00464840,,?artifact..effects,unknown,gap
-0x00464A10,,?artifact..effects,unknown,gap
+0x004646F0,Movie_OpenStream,Movie,reconstructed,manual: retro68/Chaos/Movie.cpp (module inferred; AMStream ShowStrm pattern)
+0x00464840,Movie_RenderToSurface,Movie,reconstructed,manual: retro68/Chaos/Movie.cpp (module inferred; AMStream ShowStrm pattern)
+0x00464A10,Movie_Play,Movie,reconstructed,manual: retro68/Chaos/Movie.cpp (module inferred; AMStream ShowStrm pattern)
 0x00464AC0,,?artifact..effects,unknown,gap
 0x00464B40,,?artifact..effects,unknown,gap
 0x00464F80,,?artifact..effects,unknown,gap
@@ -1212,7 +1212,7 @@ address,name,module,status,notes
 0x0049CC50,,?Flatwin..game,unknown,gap
 0x0049CF90,,?Flatwin..game,unknown,gap
 0x0049CFE0,,?Flatwin..game,unknown,gap
-0x0049D030,,?Flatwin..game,unknown,gap
+0x0049D030,MainMenu_Construct,?Flatwin..game,named,"manual: object 0x00634888, vtable 0x005A4354"
 0x0049D0D0,,?Flatwin..game,unknown,gap
 0x0049D530,,?Flatwin..game,unknown,gap
 0x0049D5F0,,?Flatwin..game,unknown,gap
@@ -2587,8 +2587,8 @@ address,name,module,status,notes
 0x005406E0,Screen_RunMainLoop,Screen,reconstructed,manual: retro68/Chaos/Screen.cpp (module inferred)
 0x005407D0,,?Scanner..script,unknown,gap
 0x00540880,,?Scanner..script,unknown,gap
-0x005408B0,,?Scanner..script,unknown,gap
-0x00540DF0,,?Scanner..script,unknown,gap
+0x005408B0,BootScreen_Construct,?Scanner..script,named,"manual: first screen 0x006348F0, vtable 0x005A5480"
+0x00540DF0,Screen_Pop,?Scanner..script,named,manual
 0x00541210,,?Scanner..script,unknown,gap
 0x00541EC0,,?Scanner..script,unknown,gap
 0x00542020,,?Scanner..script,unknown,gap

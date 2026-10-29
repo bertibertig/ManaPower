@@ -20,6 +20,7 @@
 #include "win32.h"
 #include "mci.h"
 #include "ddraw.h"
+#include "amstream.h"
 #include "mana_platform.h"
 
 /* ------------------------------------------------------------------ */
@@ -306,10 +307,16 @@ void ManaSetKeyState(int virtualKey, int down)
     gKeyDown[virtualKey] = (unsigned char)(down != 0);
 }
 
+static void Pump(BOOL wait);
+
+/* The state of the keyboard itself, not of the message queue: events are
+   taken in first (the movie player polls Escape without a message loop).
+   The key messages stay queued, as on Windows. */
 SHORT GetAsyncKeyState(int virtualKey)
 {
     SHORT state;
 
+    Pump(FALSE);
     virtualKey &= 0xff;
     state = (SHORT)((gKeyDown[virtualKey] ? 0x8000 : 0) | (gKeyPressed[virtualKey] ? 1 : 0));
     gKeyPressed[virtualKey] = 0;
@@ -593,7 +600,8 @@ HRESULT CoCreateInstance(REFCLSID clsid, void *outer, DWORD context, REFIID iid,
 {
     (void)outer;
     (void)context;
-    (void)iid;
+    if (clsid && memcmp(clsid, &CLSID_AMMultiMediaStream, sizeof(CLSID)) == 0)
+        return ManaAMStreamCreate(iid, object);
     ManaLog("win32: CoCreateInstance {%08X-...} not registered", clsid ? clsid->Data1 : 0);
     if (object)
         *object = NULL;

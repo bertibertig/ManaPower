@@ -381,9 +381,9 @@ checked:
         origin.y += y;
         char path[0x100];
         sprintf(path, "%sfmv/intro0.avi", g_szCdDrive);
-        if (Movie_Play(path, origin.x, origin.y, 0)) {
+        if (Movie_Play(path, g_pDirectDraw, g_PrimarySurface.m_pSurface, origin.x, origin.y, 0)) {
             sprintf(path, "%sfmv/intro1.avi", g_szCdDrive);
-            Movie_Play(path, origin.x, origin.y, 0);
+            Movie_Play(path, g_pDirectDraw, g_PrimarySurface.m_pSurface, origin.x, origin.y, 0);
         }
         g_PrimarySurface.Clear(0);
     }

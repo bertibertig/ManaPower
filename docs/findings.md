@@ -308,3 +308,23 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
 - Emulator note: a hard-stopped run can leave the work image so that the
   next boot fails in "ATI Video Accelerator" (error 41); `os9-emu.sh
   reset` fixes it.
+
+## 2026-10-29 — FMV (intro movies)
+
+- Movie_Play (0x00464A10) is the DirectX Media SDK "ShowStrm" pattern:
+  CLSID_AMMultiMediaStream, Initialize(STREAMTYPE_READ), AddMediaStream
+  (pDD, MSPID_PrimaryVideo) and (NULL, MSPID_PrimaryAudio,
+  AMMSF_ADDDEFAULTRENDERER), OpenFile, CreateSample(NULL), SetState(RUN),
+  then `while (GetAsyncKeyState(VK_ESCAPE) >= 0) { Update(0); Blt to the
+  primary at (x, y) }`. Escape skips the rest of the intro: WinMain plays
+  intro1 only when intro0 was not skipped. Errors go to printf (lost).
+- Port: Platform/amstream.cpp + avi.c + pcm.c; video decoded by FFmpeg
+  4.3's Indeo 4 decoder (third_party/indeo4, LGPL 2.1+, unchanged, on a
+  small compat layer). All 261 decoded frames of Greek.avi are
+  bit-identical to `ffmpeg -pix_fmt yuv410p` (FFmpeg's CLI only adds
+  duplicates for the 5 broken packets). GetAsyncKeyState pumps events,
+  since the movie loop has no message loop.
+- The FMVs contain a few packets the decoder rejects ("Invalid picture
+  start code"); the last picture stays, as with Intel's codec.
+- QEMU 9.2.2 plays intro0 full screen; speed and audio on the 604/G3 still
+  to be measured (amstream logs frames read/shown).

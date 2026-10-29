@@ -56,6 +56,8 @@ void DDraw_Release();
 int DDraw_HasMultiMonitor();
 int g_pfnGetSystemMetrics(int index);
 int Main_InitDirectDraw(HWND hWnd);
+char Movie_Play(const char *path, IDirectDraw *directDraw, IDirectDrawSurface *primary, int x, int y,
+                char noDraw);                   // Movie.cpp
 
 // Not reconstructed yet (Unported.cpp).
 extern GUID *g_pDirectDrawGuid;         // 0x006BEB74 (command line: display driver)

@@ -1352,6 +1352,21 @@ LPSTR GetCommandLineA(void)
     return commandLine;
 }
 
+int MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR text, int length, LPWSTR wide, int wideLength)
+{
+    int count = length < 0 ? (int)strlen(text) + 1 : length, index;
+
+    (void)codePage;
+    (void)flags;
+    if (wideLength == 0)
+        return count;
+    if (count > wideLength)
+        return 0;
+    for (index = 0; index < count; ++index)
+        wide[index] = (WCHAR)(unsigned char)text[index];
+    return count;
+}
+
 HMODULE GetModuleHandleA(LPCSTR name)
 {
     (void)name;
