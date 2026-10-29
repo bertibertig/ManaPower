@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "Chaos.h"
+#include "DDraw.h"
 #include "mana_platform.h"
 
 #define UNPORTED(address, name)                                          \
@@ -106,11 +107,6 @@ int AMStream_Check()
     return 1;
 }
 
-int Main_InitDirectDraw()
-{
-    UNPORTED("0x004D4FD0", "Main_InitDirectDraw (waits for the software DirectDraw)");
-    return 1;
-}
 
 int Video_Init()
 {
@@ -130,15 +126,7 @@ char Movie_Play(const char *path, int, int, int)
     return 0;
 }
 
-void DDraw_ClearPrimary(int)
-{
-    UNPORTED("0x00570040", "DDraw_ClearPrimary");
-}
 
-void DDraw_Release()
-{
-    UNPORTED("0x0056F650", "DDraw_Release");
-}
 
 int Spells_Load(const char *)
 {
@@ -168,6 +156,20 @@ int ChatMessages_LoadText(const char *)
 {
     UNPORTED("0x0047CD40", "ChatMessages_LoadText");
     return 1;
+}
+
+GUID *g_pDirectDrawGuid;
+
+void DDraw_ReportError(HRESULT hr)
+{
+    UNPORTED("0x0047D630", "DDraw_ReportError");
+    if (hr != 0)
+        ManaLog("DirectDraw error 0x%08X", (unsigned)hr);
+}
+
+void Surfaces_RedrawAll()
+{
+    UNPORTED("0x00499930", "Surfaces_RedrawAll");
 }
 
 void Main_ConfigError(const char *file)
@@ -222,9 +224,11 @@ void CfgFile_DeleteDecrypted()
 }
 
 // Stand-in for the first screen (the object at 0x006348F0, the main menu
-// path of the front end, reconstructed in Phase 2/3). It only starts the
-// main menu music as the menu does: music.cfg [GENERAL] mainTrack as a
-// looping playlist.
+// path of the front end, reconstructed in Phase 2/3). It starts the main
+// menu music as the menu does (music.cfg [GENERAL] mainTrack as a looping
+// playlist) and, to check the DirectDraw path until real screens exist,
+// draws a test picture (colour bars and a moving block, not from the
+// game) into the back buffer and copies it to the primary surface.
 class FirstScreenStandIn : public Screen
 {
 public:
@@ -244,7 +248,29 @@ public:
         MCIERROR error = g_CdPlayer.Play(1);
         ManaLog("first screen stand-in: mainTrack %d, Play -> %d (%s)", track, (int)error,
                 error ? CdPlayer::ErrorString(error) : "ok");
+        m_nFrame = 0;
     }
+
+    virtual void Update()
+    {
+        static const DWORD bars[8] = {0xFFFF, 0xFFE0, 0x07FF, 0x07E0, 0xF81F, 0xF800, 0x001F, 0x0000};
+        int width = g_BackSurface.m_nWidth, height = g_BackSurface.m_nHeight;
+        if (width == 0)
+            return;
+        for (int i = 0; i < 8; i++) {
+            RECT bar = {i * width / 8, 0, (i + 1) * width / 8, height * 2 / 3};
+            g_BackSurface.FillRect(&bar, bars[i]);
+        }
+        RECT lower = {0, height * 2 / 3, width, height};
+        g_BackSurface.FillRect(&lower, 0x4208);
+        int x = (m_nFrame * 4) % (width - 32);
+        RECT block = {x, height * 5 / 6 - 16, x + 32, height * 5 / 6 + 16};
+        g_BackSurface.FillRect(&block, 0xFFFF);
+        g_BackSurface.BltTo(&g_PrimarySurface, 0, 0);
+        m_nFrame++;
+    }
+
+    int m_nFrame;
 };
 
 static FirstScreenStandIn s_FirstScreen;

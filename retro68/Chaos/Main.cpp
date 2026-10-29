@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "Chaos.h"
+#include "DDraw.h"
 #include "mana_platform.h"
 
 HINSTANCE g_hInstance;          // 0x006A8810
@@ -366,7 +367,7 @@ checked:
             ErrorMessageBox(0x18, CdPlayer::ErrorString(error));
         g_CdPlayer.SetVolume(g_Prefs.m_nMusicVolume);
     }
-    Main_InitDirectDraw();
+    Main_InitDirectDraw(hWnd);
     Video_Init();
     if (g_Prefs.m_bPlayFMV && !g_bIntroSeen) {
         POINT origin = {0, 0};
@@ -384,7 +385,7 @@ checked:
             sprintf(path, "%sfmv/intro1.avi", g_szCdDrive);
             Movie_Play(path, origin.x, origin.y, 0);
         }
-        DDraw_ClearPrimary(0);
+        g_PrimarySurface.Clear(0);
     }
     if (!Spells_Load("cfg\\spells.cfg"))
         Main_ConfigError("cfg\\spells.cfg");

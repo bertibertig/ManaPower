@@ -43,7 +43,12 @@ compile() { # compiler flags-array-name source
     fi
     OBJS+=("$obj")
 }
-for f in "${PLATFORM[@]}" Platform/host.c; do compile gcc "$f" "${CFLAGS[@]}"; done
+for f in "${PLATFORM[@]}" Platform/host.c; do
+    case "$f" in
+        *.cpp) compile g++ "$f" "${CXXFLAGS[@]}" -Wextra ;;
+        *) compile gcc "$f" "${CFLAGS[@]}" ;;
+    esac
+done
 for f in "${GAME[@]}"; do compile g++ "$f" "${CXXFLAGS[@]}"; done
 g++ -m32 -g -o "$OUT/manahost" "${OBJS[@]}" -lm
 [ "$BUILD_ONLY" = 1 ] && exit 0

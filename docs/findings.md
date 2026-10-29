@@ -281,3 +281,30 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
 - HFS file names are limited to 31 characters; the game has files with
   longer names (sounds, interface pictures, `screen (Battle End -
   Victory).cfg`). The platform layer needs a name mapping (Phase 2).
+
+## 2026-10-29 — DirectDraw (Phase 1)
+
+- The game uses DirectDraw only through its wrapper module (0x0056F310-
+  0x00571240): IDirectDraw + QI IDirectDraw2 (and IDirectDraw4, only
+  released), IDirectDrawSurface + QI IDirectDrawSurface2 (GUID 57805885…),
+  clipper (windowed) and a grey palette (8-bit desktops only). Vtable slots
+  used: DD 0x10/0x14/0x18/0x4C/0x50/0x54; surface 0x14 Blt, 0x1C BltFast,
+  0x34 GetBltStatus, 0x40 GetColorKey, 0x44 GetDC, 0x54 GetPixelFormat,
+  0x58 GetSurfaceDesc, 0x64 Lock, 0x6C Restore, 0x70 SetClipper, 0x74
+  SetColorKey, 0x7C SetPalette, 0x80 Unlock, 0x94/0x98 PageLock/Unlock.
+  No Flip: the frame is blitted from the back buffer (0x00681688,
+  system memory) to the primary (0x00681C88).
+- Full screen: SetCooperativeLevel(EXCLUSIVE|FULLSCREEN), SetDisplayMode
+  (640x480 or 800x600, 16 bpp). The pixel format decides RGB555/565
+  (0x006BEC30); Windows 98 in High Color gave 565, the port reports 565.
+- The Blt wrappers retry until DD_OK and only handle DDERR_SURFACELOST:
+  any other error would hang the original, so the port's DirectDraw clips
+  instead of failing.
+- DDSurface_Release releases the IDirectDrawSurface and the
+  IDirectDrawSurface2 pointer each until their count is 0 (DirectDraw
+  counted per interface).
+- QEMU 9.2.2: full screen at 1024x768 (x1.6, nearest neighbour), main loop
+  updates and presents each pass; HideMenuBar needs MenusLib (8.5+).
+- Emulator note: a hard-stopped run can leave the work image so that the
+  next boot fails in "ATI Video Accelerator" (error 41); `os9-emu.sh
+  reset` fixes it.

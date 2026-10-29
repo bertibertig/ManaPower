@@ -19,6 +19,7 @@
 
 #include "win32.h"
 #include "mci.h"
+#include "ddraw.h"
 #include "mana_platform.h"
 
 /* ------------------------------------------------------------------ */
@@ -145,12 +146,22 @@ BOOL AdjustWindowRect(LPRECT rect, DWORD style, BOOL menu)
     return TRUE;
 }
 
+/* The screen as the game sees it: its display mode (ddraw.cpp sets it on
+   SetDisplayMode), 640x480 before. */
+static unsigned int gScreenWidth = 640, gScreenHeight = 480;
+
+void ManaSetScreenSize(unsigned int width, unsigned int height)
+{
+    gScreenWidth = width;
+    gScreenHeight = height;
+}
+
 int GetSystemMetrics(int index)
 {
     if (index == SM_CXSCREEN)
-        return 800;
+        return (int)gScreenWidth;
     if (index == SM_CYSCREEN)
-        return 600;
+        return (int)gScreenHeight;
     return 0;
 }
 
@@ -374,6 +385,7 @@ static void Pump(BOOL wait)
     ServiceHostTimers();
 #endif
     ManaMciService();
+    ManaDDrawPresent();
     if (gpManaPumpEvents)
         gpManaPumpEvents(wait);
 }

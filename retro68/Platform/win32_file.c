@@ -1352,6 +1352,42 @@ LPSTR GetCommandLineA(void)
     return commandLine;
 }
 
+HMODULE GetModuleHandleA(LPCSTR name)
+{
+    (void)name;
+    return NULL;
+}
+
+HMODULE LoadLibraryA(LPCSTR name)
+{
+    ManaLog("win32: LoadLibrary(%s): no DLLs on this platform", name ? name : "");
+    return NULL;
+}
+
+FARPROC GetProcAddress(HMODULE module, LPCSTR name)
+{
+    (void)module;
+    (void)name;
+    return NULL;
+}
+
+BOOL FreeLibrary(HMODULE module)
+{
+    (void)module;
+    return TRUE;
+}
+
+BOOL OffsetRect(LPRECT rect, int dx, int dy)
+{
+    if (rect == NULL)
+        return FALSE;
+    rect->left += dx;
+    rect->right += dx;
+    rect->top += dy;
+    rect->bottom += dy;
+    return TRUE;
+}
+
 /* Only one copy of the application runs; the mutex is never waited on. */
 HANDLE CreateMutexA(LPSECURITY_ATTRIBUTES attributes, BOOL initialOwner, LPCSTR name)
 {

@@ -64,11 +64,18 @@ Keep this current: tick items off when done, add what you discover.
       check, main loop)
 - [ ] Music audible on real hardware: PowerBook test (QEMU log: see
       2026-10-29 findings); `mac-hw-test`
-- [ ] Software DirectDraw as COM interfaces (IDirectDraw2,
-      IDirectDrawSurface3 vtable order as used by 0x0056F310-0x00571050)
-      over JA2's sgp_ddraw.c; Main_InitDirectDraw; present + scaler
-      (fill 800x600/1024x768; mouse mapped back; `display_scale`,
-      `display_mode`)
+- [x] Software DirectDraw (Platform/ddraw.cpp, COM vtables), DDraw
+      wrapper core and Main_InitDirectDraw; present with nearest scaler
+      (display_scale=fill|center|window), mouse mapped back; QEMU shows
+      the stand-in test picture full screen
+- [ ] DDraw wrapper rest: queued blits (0x00570560-0x00570BC0,
+      0x005710C0, 0x00571150), image loaders (0x00570E10-0x00570FE0),
+      0x00571240; GetDC/ReleaseDC if the game draws GDI text
+- [ ] `display_mode=switch` (Display Manager), smoothing filter option;
+      measure the 1024x768 present on the PowerBook (Phase 8)
+- [ ] Hide the Mac arrow cursor in full screen (still visible in QEMU)
+- [ ] Remove the test picture from the first-screen stand-in once real
+      screens draw
 - [ ] DirectInput (keyboard/mouse) — the window procedure ignores mouse
       messages, input comes from DirectInput
 - [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels

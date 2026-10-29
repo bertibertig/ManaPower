@@ -5,6 +5,8 @@
  * MANA_ROOT          bundle folder (the virtual root of all paths)
  * MANA_HOST_SECONDS  close the game window after this many seconds
  * MANA_MCI_DUMP      file that receives the CD audio played (mci_cdaudio.c)
+ * MANA_HOST_SHOT     BMP of the primary surface, written when the window
+ *                    is closed after MANA_HOST_SECONDS
  */
 
 #include <stdarg.h>
@@ -13,6 +15,7 @@
 #include <time.h>
 
 #include "win32.h"
+#include "ddraw.h"
 #include "mana_platform.h"
 
 static DWORD gStartTick;
@@ -48,11 +51,49 @@ void ManaLogAlways(const char *format, ...)
     va_end(arguments);
 }
 
+/* The primary surface as a 24-bit BMP (RGB565 expanded). */
+static void WriteShot(const char *path)
+{
+    unsigned int width, height, pitch, x, y;
+    const unsigned short *pixels = ManaDDrawPrimary(&width, &height, &pitch);
+    unsigned char header[54] = {'B', 'M'};
+    unsigned int row = (width * 3 + 3) & ~3u, size = 54 + row * height;
+    unsigned char *line;
+    FILE *file;
+
+    if (pixels == NULL || (file = fopen(path, "wb")) == NULL)
+        return;
+    ManaWriteLE32(header + 2, size);
+    ManaWriteLE32(header + 10, 54);
+    ManaWriteLE32(header + 14, 40);
+    ManaWriteLE32(header + 18, width);
+    ManaWriteLE32(header + 22, height);
+    ManaWriteLE16(header + 26, 1);
+    ManaWriteLE16(header + 28, 24);
+    fwrite(header, 1, sizeof(header), file);
+    line = (unsigned char *)calloc(row, 1);
+    for (y = height; y-- > 0;) {
+        const unsigned short *from = (const unsigned short *)((const unsigned char *)pixels + y * pitch);
+        for (x = 0; x < width; ++x) {
+            unsigned p = from[x], r = (p >> 11) & 0x1F, g = (p >> 5) & 0x3F, b = p & 0x1F;
+            line[x * 3] = (unsigned char)((b << 3) | (b >> 2));
+            line[x * 3 + 1] = (unsigned char)((g << 2) | (g >> 4));
+            line[x * 3 + 2] = (unsigned char)((r << 3) | (r >> 2));
+        }
+        fwrite(line, 1, row, file);
+    }
+    free(line);
+    fclose(file);
+    ManaLog("host: primary surface %ux%u written to %s", width, height, path);
+}
+
 static void PumpEvents(BOOL wait)
 {
     if (gRunMilliseconds && !gCloseSent && GetTickCount() - gStartTick >= gRunMilliseconds &&
         ManaMainWindow()) {
         ManaLog("host: %lu ms elapsed, closing the window", (unsigned long)gRunMilliseconds);
+        if (getenv("MANA_HOST_SHOT"))
+            WriteShot(getenv("MANA_HOST_SHOT"));
         PostMessageA(ManaMainWindow(), WM_CLOSE, 0, 0);
         gCloseSent = 1;
     }

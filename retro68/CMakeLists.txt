@@ -26,6 +26,7 @@ set(MANA_PLATFORM_SOURCES
     Platform/win32_msg.c
     Platform/win32_ini.c
     Platform/mci_cdaudio.c
+    Platform/ddraw.cpp
 )
 # The reconstructed game (C++), one file per original module.
 set(MANA_GAME_SOURCES
@@ -33,6 +34,7 @@ set(MANA_GAME_SOURCES
     Chaos/CdPlayer.cpp
     Chaos/Prefs.cpp
     Chaos/Screen.cpp
+    Chaos/DDraw.cpp
     Chaos/Random.cpp
     # Stand-ins for the modules not reconstructed yet.
     Chaos/Unported.cpp
@@ -46,6 +48,9 @@ set(MANA_INCLUDE_OPTIONS
     "-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/Platform/win32-include")
 set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu99;-Wall;-Wextra;-Wno-unused-parameter")
+# The COM interfaces of DirectDraw are C++.
+set_source_files_properties(Platform/ddraw.cpp PROPERTIES
+    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-Wall;-Wextra;-Wno-unused-parameter")
 # The game is MSVC 6 C++ (Latin-1 strings).
 set_source_files_properties(${MANA_GAME_SOURCES} PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-finput-charset=ISO-8859-1;-Wall;-Wno-unused-parameter;-Wno-stringop-truncation")
@@ -63,6 +68,8 @@ set_target_properties(ManaPPC PROPERTIES
     LINK_FLAGS "-Wl,-gc-sections"
 )
 target_link_sdl2_classic(ManaPPC)
+# HideMenuBar/ShowMenuBar (MenusLib, Mac OS 8.5 and later).
+target_link_libraries(ManaPPC MenusLib)
 string(TOUPPER "${MANA_LANGUAGE}" MANA_LANGUAGE_UPPER)
 target_compile_definitions(ManaPPC PRIVATE MANA_LANGUAGE_${MANA_LANGUAGE_UPPER}=1)
 if(MANA_DEBUG_BUILD)

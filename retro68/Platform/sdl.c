@@ -2,22 +2,38 @@
  * It opens the window, turns SDL events into the window messages Windows
  * would have queued for the game's window (WM_KEYDOWN/UP with the Windows
  * virtual-key codes and lParam layout, mouse messages in game
- * coordinates), and calls the reconstructed WinMain. Taken over from JA2
- * PPC's sgp_sdl.c. Presenting the DirectDraw primary surface (with the
- * screen scaler) is added with the software DirectDraw. */
+ * coordinates), presents the DirectDraw primary surface, and calls the
+ * reconstructed WinMain. Taken over from JA2 PPC's sgp_sdl.c.
+ *
+ * Display (docs/plan.md "Display modes"): the game keeps its 640x480 or
+ * 800x600 picture; the present step scales it to the screen.
+ * options.cfg display_scale=fill (default: full screen, scaled with the
+ * aspect kept, nearest neighbour), center (full screen, 1:1 with a black
+ * border) or window (a window of the game's size). */
 
 #include <SDL.h>
 #include <stdarg.h>
+/* Toolbox headers before win32.h (ShowWindow etc. clash). */
+#ifdef macintosh
+#include <Menus.h>
+#endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "win32.h"
+#include "ddraw.h"
 #include "mana_platform.h"
 
-#define MANA_SCREEN_WIDTH 640
-#define MANA_SCREEN_HEIGHT 480
-
 static SDL_Window *gSdlWindow;
+
+/* The game's screen and where it lands in the window. */
+static int gGameWidth = 640, gGameHeight = 480;
+static int gOutX, gOutY, gOutWidth, gOutHeight;
+enum { SCALE_FILL, SCALE_CENTER, SCALE_WINDOW };
+static int gScaleMode = SCALE_FILL;
+/* Nearest-neighbour maps: window column/row -> game column/row. */
+static unsigned short *gColumnMap, *gRowMap;
 
 /* ------------------------------------------------------------------ */
 /* Log                                                                 */
@@ -66,16 +82,21 @@ void ManaLogAlways(const char *format, ...)
 static LONG gMouseX, gMouseY;
 static int gRightFromControlClick;
 
+/* Window coordinates -> game coordinates, clamped to the game screen. */
 static void Clamp(LONG *x, LONG *y)
 {
+    if (gOutWidth > 0 && gOutHeight > 0) {
+        *x = (*x - gOutX) * gGameWidth / gOutWidth;
+        *y = (*y - gOutY) * gGameHeight / gOutHeight;
+    }
     if (*x < 0)
         *x = 0;
     if (*y < 0)
         *y = 0;
-    if (*x >= MANA_SCREEN_WIDTH)
-        *x = MANA_SCREEN_WIDTH - 1;
-    if (*y >= MANA_SCREEN_HEIGHT)
-        *y = MANA_SCREEN_HEIGHT - 1;
+    if (*x >= gGameWidth)
+        *x = gGameWidth - 1;
+    if (*y >= gGameHeight)
+        *y = gGameHeight - 1;
 }
 
 static void CursorPos(LONG *x, LONG *y)
@@ -317,6 +338,174 @@ static void PumpEvents(BOOL wait)
 }
 
 /* ------------------------------------------------------------------ */
+/* Options                                                             */
+
+static void LoadOptions(void)
+{
+    char line[128];
+    FILE *file = fopen("options.cfg", "r");
+
+    if (file == NULL)
+        return;
+    while (fgets(line, sizeof(line), file)) {
+        char *value = strchr(line, '=');
+        char *end;
+
+        if (line[0] == ';' || value == NULL)
+            continue;
+        *value++ = 0;
+        for (end = value + strlen(value); end > value && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ');)
+            *--end = 0;
+        if (strcmp(line, "display_scale") == 0) {
+            if (strcmp(value, "center") == 0)
+                gScaleMode = SCALE_CENTER;
+            else if (strcmp(value, "window") == 0)
+                gScaleMode = SCALE_WINDOW;
+            else
+                gScaleMode = SCALE_FILL;
+        }
+    }
+    fclose(file);
+}
+
+/* ------------------------------------------------------------------ */
+/* Presentation                                                        */
+
+/* Fits the game screen into the window and rebuilds the scaling maps. */
+static void Layout(void)
+{
+    SDL_Surface *window = SDL_GetWindowSurface(gSdlWindow);
+    int x;
+
+    if (window == NULL)
+        return;
+    if (gScaleMode == SCALE_FILL) {
+        /* All modes are 4:3; keep the aspect on other screens. */
+        if (window->w * gGameHeight <= window->h * gGameWidth) {
+            gOutWidth = window->w;
+            gOutHeight = window->w * gGameHeight / gGameWidth;
+        } else {
+            gOutHeight = window->h;
+            gOutWidth = window->h * gGameWidth / gGameHeight;
+        }
+    } else {
+        gOutWidth = gGameWidth < window->w ? gGameWidth : window->w;
+        gOutHeight = gGameHeight < window->h ? gGameHeight : window->h;
+    }
+    gOutX = (window->w - gOutWidth) / 2;
+    gOutY = (window->h - gOutHeight) / 2;
+    free(gColumnMap);
+    free(gRowMap);
+    gColumnMap = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)gOutWidth);
+    gRowMap = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)gOutHeight);
+    for (x = 0; x < gOutWidth; ++x)
+        gColumnMap[x] = (unsigned short)(x * gGameWidth / gOutWidth);
+    for (x = 0; x < gOutHeight; ++x)
+        gRowMap[x] = (unsigned short)(x * gGameHeight / gOutHeight);
+    SDL_FillRect(window, NULL, 0);
+    SDL_UpdateWindowSurface(gSdlWindow);
+    ManaLog("shell: game %dx%d shown at %d,%d size %dx%d in a %dx%d window (%s)", gGameWidth, gGameHeight,
+            gOutX, gOutY, gOutWidth, gOutHeight, window->w, window->h,
+            SDL_GetPixelFormatName(window->format->format));
+}
+
+static void SetMode(unsigned int width, unsigned int height)
+{
+    gGameWidth = (int)width;
+    gGameHeight = (int)height;
+    if (gScaleMode == SCALE_WINDOW)
+        SDL_SetWindowSize(gSdlWindow, gGameWidth, gGameHeight);
+    Layout();
+}
+
+/* Copies game rectangle area (RGB565) scaled into the window surface. */
+static void ScaleArea(const unsigned short *pixels, unsigned int pitch, SDL_Surface *window, const SDL_Rect *out)
+{
+    int x, y;
+    unsigned char *base = (unsigned char *)window->pixels;
+    Uint32 format = window->format->format;
+
+    for (y = out->y; y < out->y + out->h; ++y) {
+        const unsigned short *from = (const unsigned short *)((const unsigned char *)pixels +
+                                                              gRowMap[y - gOutY] * pitch);
+        const unsigned short *columns = gColumnMap - gOutX;
+        unsigned char *row = base + y * window->pitch;
+
+        if (format == SDL_PIXELFORMAT_RGB565) {
+            unsigned short *to = (unsigned short *)row;
+            for (x = out->x; x < out->x + out->w; ++x)
+                to[x] = from[columns[x]];
+        } else if (format == SDL_PIXELFORMAT_RGB555) {
+            unsigned short *to = (unsigned short *)row;
+            for (x = out->x; x < out->x + out->w; ++x) {
+                unsigned short p = from[columns[x]];
+                to[x] = (unsigned short)(((p >> 1) & 0x7FE0) | (p & 0x1F));
+            }
+        } else if (window->format->BytesPerPixel == 4) {
+            Uint32 *to = (Uint32 *)row;
+            for (x = out->x; x < out->x + out->w; ++x) {
+                unsigned short p = from[columns[x]];
+                unsigned r = (p >> 11) & 0x1F, g = (p >> 5) & 0x3F, b = p & 0x1F;
+                to[x] = SDL_MapRGB(window->format, (Uint8)((r << 3) | (r >> 2)), (Uint8)((g << 2) | (g >> 4)),
+                                   (Uint8)((b << 3) | (b >> 2)));
+            }
+        }
+    }
+}
+
+/* Game rectangle -> covering window rectangle. */
+static void OutRect(const RECT *rect, SDL_Rect *out)
+{
+    int left = gOutX + (int)rect->left * gOutWidth / gGameWidth;
+    int top = gOutY + (int)rect->top * gOutHeight / gGameHeight;
+    int right = gOutX + ((int)rect->right * gOutWidth + gGameWidth - 1) / gGameWidth;
+    int bottom = gOutY + ((int)rect->bottom * gOutHeight + gGameHeight - 1) / gGameHeight;
+
+    if (right > gOutX + gOutWidth)
+        right = gOutX + gOutWidth;
+    if (bottom > gOutY + gOutHeight)
+        bottom = gOutY + gOutHeight;
+    out->x = left;
+    out->y = top;
+    out->w = right - left;
+    out->h = bottom - top;
+}
+
+static void Present(const unsigned short *pixels, unsigned int pitch, unsigned int width, unsigned int height,
+                    const RECT *rects, unsigned int count)
+{
+    SDL_Surface *window = SDL_GetWindowSurface(gSdlWindow);
+    SDL_Rect areas[64];
+    unsigned int index;
+    int used = 0;
+
+    if (window == NULL || gColumnMap == NULL)
+        return;
+    if ((int)width != gGameWidth || (int)height != gGameHeight)
+        SetMode(width, height);
+    if (SDL_MUSTLOCK(window))
+        SDL_LockSurface(window);
+    if (rects == NULL || count > sizeof(areas) / sizeof(areas[0])) {
+        RECT all = {0, 0, (LONG)width, (LONG)height};
+        OutRect(&all, &areas[0]);
+        ScaleArea(pixels, pitch, window, &areas[0]);
+        used = 1;
+    } else {
+        for (index = 0; index < count; ++index) {
+            OutRect(&rects[index], &areas[used]);
+            if (areas[used].w > 0 && areas[used].h > 0) {
+                ScaleArea(pixels, pitch, window, &areas[used]);
+                ++used;
+            }
+        }
+    }
+    if (SDL_MUSTLOCK(window))
+        SDL_UnlockSurface(window);
+    if (used > 0 && SDL_UpdateWindowSurfaceRects(gSdlWindow, areas, used) != 0)
+        ManaLog("shell: SDL_UpdateWindowSurfaceRects failed: %s", SDL_GetError());
+}
+
+/* ------------------------------------------------------------------ */
 
 int ManaPlatformInitialize(void)
 {
@@ -331,28 +520,40 @@ int ManaPlatformInitialize(void)
             "english"
 #endif
     );
-    gSdlWindow = SDL_CreateWindow("Mana", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-                                  MANA_SCREEN_WIDTH, MANA_SCREEN_HEIGHT, SDL_WINDOW_SHOWN);
+    LoadOptions();
+    gSdlWindow = SDL_CreateWindow("Mana", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, gGameWidth,
+                                  gGameHeight, SDL_WINDOW_SHOWN);
     if (gSdlWindow == NULL) {
         ManaLogAlways("shell: SDL_CreateWindow failed: %s", SDL_GetError());
         SDL_Quit();
         return 0;
     }
-    surface = SDL_GetWindowSurface(gSdlWindow);
-    if (surface != NULL) {
-        ManaLog("shell: window surface format %s", SDL_GetPixelFormatName(surface->format->format));
-        SDL_FillRect(surface, NULL, 0);
-        SDL_UpdateWindowSurface(gSdlWindow);
+    if (gScaleMode != SCALE_WINDOW) {
+        if (SDL_SetWindowFullscreen(gSdlWindow, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
+            ManaLog("shell: full screen failed: %s", SDL_GetError());
+#ifdef macintosh
+        /* The full screen window lies under the menu bar otherwise. */
+        HideMenuBar();
+#endif
     }
+    surface = SDL_GetWindowSurface(gSdlWindow);
+    if (surface != NULL)
+        ManaLog("shell: window surface format %s", SDL_GetPixelFormatName(surface->format->format));
+    Layout();
     /* The game draws its own mouse cursor. */
     SDL_ShowCursor(SDL_DISABLE);
     gpManaGetCursorPos = CursorPos;
     gpManaPumpEvents = PumpEvents;
+    gpManaDDPresent = Present;
+    gpManaDDSetMode = SetMode;
     return 1;
 }
 
 void ManaPlatformShutdown(void)
 {
+#ifdef macintosh
+    ShowMenuBar();
+#endif
     if (gSdlWindow)
         SDL_DestroyWindow(gSdlWindow);
     gSdlWindow = NULL;

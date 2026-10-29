@@ -152,8 +152,11 @@ deploy() {
     mount_work
     trap unmount_work EXIT
     folder=$(startup_folder)
+    # stdout.txt/stderr.txt: the Retro68 console files of the last run
+    # (the SDL fork writes to stderr); the Finder would open them at boot.
     hfs hdel "$folder:ManaPPC" "$folder:ManaPPC-Debug.log" "$folder:MANAPROF.csv" \
-        "$folder:MANAAUTOTEST.log" "$folder:options.cfg" 2>/dev/null || true
+        "$folder:MANAAUTOTEST.log" "$folder:options.cfg" "$folder:stdout.txt" \
+        "$folder:stderr.txt" 2>/dev/null || true
     for file in $(guest_shots "$folder"); do
         hfs hdel "$folder:$file" 2>/dev/null || true
     done

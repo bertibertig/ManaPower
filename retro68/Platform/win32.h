@@ -45,7 +45,7 @@ typedef const char *LPCSTR;
 typedef void *LPVOID;
 typedef unsigned int UINT;
 typedef DWORD *LPDWORD;
-typedef LONG *PLONG;
+typedef LONG *PLONG, *LPLONG;
 typedef int INT;
 typedef char CHAR;
 typedef unsigned char UCHAR;
@@ -217,6 +217,8 @@ typedef struct {
 
 /* ------------------------------------------------------------------ */
 /* Windows, messages, input                                            */
+
+typedef int (*FARPROC)();
 
 typedef LRESULT (CALLBACK *WNDPROC)(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -394,6 +396,12 @@ typedef struct {
 extern "C" {
 #endif
 
+/* ShowWindow, ShowCursor and OffsetRect also exist in the Mac Toolbox with
+   other types; the Win32 ones get their own link names. */
+#define ShowWindow ManaShowWindow
+#define ShowCursor ManaShowCursor
+#define OffsetRect ManaOffsetRect
+
 /* The game's entry point (Chaos/Main.cpp), called by the shell. */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, int show);
 
@@ -435,13 +443,16 @@ void GlobalMemoryStatus(MEMORYSTATUS *status);
 BOOL GetVersionExA(OSVERSIONINFOA *info);
 LPSTR GetCommandLineA(void);
 HANDLE CreateMutexA(LPSECURITY_ATTRIBUTES attributes, BOOL initialOwner, LPCSTR name);
+/* No DLLs on the Mac: every module and procedure is missing, as on a
+   system without them (the game then takes its fallback paths). */
+HMODULE GetModuleHandleA(LPCSTR name);
+HMODULE LoadLibraryA(LPCSTR name);
+FARPROC GetProcAddress(HMODULE module, LPCSTR name);
+BOOL FreeLibrary(HMODULE module);
+BOOL OffsetRect(LPRECT rect, int dx, int dy);
 DWORD GetEnvironmentVariableA(LPCSTR name, LPSTR buffer, DWORD size);
 
-/* Windows and messages (win32_msg.c). ShowWindow and ShowCursor also
-   exist in the Mac Toolbox with other types; the Win32 ones get their own
-   link names. */
-#define ShowWindow ManaShowWindow
-#define ShowCursor ManaShowCursor
+/* Windows and messages (win32_msg.c) */
 ATOM RegisterClassA(const WNDCLASSA *windowClass);
 HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR windowName, DWORD style,
                      int x, int y, int width, int height, HWND parent, HMENU menu,
