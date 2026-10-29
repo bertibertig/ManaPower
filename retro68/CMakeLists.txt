@@ -1,0 +1,106 @@
+cmake_minimum_required(VERSION 3.10)
+project(ManaPPC C CXX)
+
+# Paths to the user's own game data (local.env, never committed).
+set(MANA_INSTALL_DIR "" CACHE PATH "Installed German game (Chaos.exe, CFG/, ...)")
+set(MANA_CD_DIR "" CACHE PATH "Files of the CD's data track (tools/extract_cd.py)")
+set(MANA_MUSIC_DIR "" CACHE PATH "Music/TrackNN.aiff and toc.txt (tools/extract_cd.py)")
+set(MANA_LANGUAGE "german" CACHE STRING "Game language (german, english)")
+option(MANA_DEBUG_BUILD "Write ManaPPC-Debug.log" ON)
+option(MANA_PROFILE "Build the frame profiler (Phase 1, not yet)" OFF)
+set_property(CACHE MANA_LANGUAGE PROPERTY STRINGS german english)
+
+if(NOT CMAKE_SYSTEM_NAME MATCHES "RetroPPC")
+    message(FATAL_ERROR
+        "Use a Retro68 toolchain: -DCMAKE_TOOLCHAIN_FILE=.../powerpc-apple-macos/cmake/retroppc.toolchain.cmake "
+        "(the Linux host build is tools/host_run.sh)")
+endif()
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/SDL2Classic.cmake)
+
+# The platform layer: the Windows APIs Chaos.exe imports (C). host.c is the
+# Linux host build's shell and stays out of this list (tools/host_run.sh
+# reads it from here).
+set(MANA_PLATFORM_SOURCES
+    Platform/win32_file.c
+    Platform/win32_msg.c
+    Platform/win32_ini.c
+    Platform/mci_cdaudio.c
+)
+# The reconstructed game (C++), one file per original module.
+set(MANA_GAME_SOURCES
+    Chaos/Main.cpp
+    Chaos/CdPlayer.cpp
+    Chaos/Prefs.cpp
+    Chaos/Screen.cpp
+    Chaos/Random.cpp
+    # Stand-ins for the modules not reconstructed yet.
+    Chaos/Unported.cpp
+)
+
+# Quoted includes only for game headers (-iquote), so Mac headers never
+# resolve to game headers of the same name; the Win32 stand-ins come last.
+set(MANA_INCLUDE_OPTIONS
+    "-iquote;${CMAKE_CURRENT_SOURCE_DIR}/Chaos"
+    "-iquote;${CMAKE_CURRENT_SOURCE_DIR}/Platform"
+    "-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/Platform/win32-include")
+set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c PROPERTIES
+    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu99;-Wall;-Wextra;-Wno-unused-parameter")
+# The game is MSVC 6 C++ (Latin-1 strings).
+set_source_files_properties(${MANA_GAME_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-finput-charset=ISO-8859-1;-Wall;-Wno-unused-parameter;-Wno-stringop-truncation")
+
+add_application(ManaPPC
+    ${MANA_PLATFORM_SOURCES}
+    Platform/sdl.c
+    Platform/sdl2_gl_stub.c
+    ${MANA_GAME_SOURCES}
+    Platform/mana_mac.r
+    CREATOR MANA
+)
+set_target_properties(ManaPPC PROPERTIES
+    COMPILE_OPTIONS "-O2;-ffunction-sections"
+    LINK_FLAGS "-Wl,-gc-sections"
+)
+target_link_sdl2_classic(ManaPPC)
+string(TOUPPER "${MANA_LANGUAGE}" MANA_LANGUAGE_UPPER)
+target_compile_definitions(ManaPPC PRIVATE MANA_LANGUAGE_${MANA_LANGUAGE_UPPER}=1)
+if(MANA_DEBUG_BUILD)
+    target_compile_definitions(ManaPPC PRIVATE MANA_DEBUG_BUILD=1)
+endif()
+
+# "ManaPPC Bundle": the application with the installed game, the CD's
+# movies (the CD check measures them) and the Redbook tracks. Built from
+# the user's own files; never committed.
+if(MANA_INSTALL_DIR)
+    set(MANA_BUNDLE_DIR "${CMAKE_CURRENT_BINARY_DIR}/ManaPPC Bundle")
+    set(MANA_BUNDLE_STAMP "${MANA_BUNDLE_DIR}/.bundle-complete")
+    set(MANA_BUNDLE_COMMANDS
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${MANA_BUNDLE_DIR}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${MANA_INSTALL_DIR}" "${MANA_BUNDLE_DIR}"
+        COMMAND "${CMAKE_COMMAND}" -E remove -f "${MANA_BUNDLE_DIR}/Chaos.exe" "${MANA_BUNDLE_DIR}/jpeg.dll"
+            "${MANA_BUNDLE_DIR}/Uninst.isu")
+    if(MANA_CD_DIR)
+        list(APPEND MANA_BUNDLE_COMMANDS
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${MANA_CD_DIR}/FMV" "${MANA_BUNDLE_DIR}/FMV")
+    endif()
+    if(MANA_MUSIC_DIR)
+        list(APPEND MANA_BUNDLE_COMMANDS
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${MANA_MUSIC_DIR}" "${MANA_BUNDLE_DIR}/Music")
+    endif()
+    # The data is copied once per build dir (delete the stamp to refresh).
+    add_custom_command(
+        OUTPUT "${MANA_BUNDLE_STAMP}"
+        ${MANA_BUNDLE_COMMANDS}
+        COMMAND "${CMAKE_COMMAND}" -E touch "${MANA_BUNDLE_STAMP}"
+        VERBATIM
+    )
+    add_custom_target(ManaPPC_BUNDLE ALL
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_BINARY_DIR}/ManaPPC.bin" "${MANA_BUNDLE_DIR}/ManaPPC.bin"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/options.cfg" "${MANA_BUNDLE_DIR}/options.cfg"
+        DEPENDS "${MANA_BUNDLE_STAMP}" ManaPPC_APPL
+        VERBATIM
+    )
+endif()

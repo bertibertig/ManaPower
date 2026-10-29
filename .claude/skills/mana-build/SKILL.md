@@ -41,8 +41,10 @@ cmake -S retro68 -B retro68/build-german-debug -G Ninja \
 cmake --build retro68/build-german-debug
 ```
 
-Host build (logic debugging, 32-bit like the original):
-`tools/host_run.sh [--gdb]` (Phase 1).
+Host build (logic debugging, 32-bit like the original; headless, log on
+stderr, `MANA_HOST_SECONDS=N` closes the window after N s,
+`MANA_MCI_DUMP=file` records the CD audio):
+`tools/host_run.sh [--gdb] [--build-only]`.
 
 ## Outputs
 

@@ -663,7 +663,7 @@ address,name,module,status,notes
 0x00465890,,?artifact..effects,unknown,gap
 0x00465DF0,,?artifact..effects,unknown,gap
 0x00465E50,,?artifact..effects,unknown,gap
-0x00465F20,,?artifact..effects,unknown,gap
+0x00465F20,Game_UpdateMusic,?artifact..effects,named,manual: picks playlist tracks (calls CdPlayer_AddTrack/Play)
 0x00466BE0,,?artifact..effects,unknown,gap
 0x00469390,,?artifact..effects,unknown,gap
 0x00469840,,?artifact..effects,unknown,gap
@@ -916,21 +916,21 @@ address,name,module,status,notes
 0x0047B0D0,,?artifact..effects,unknown,gap
 0x0047B1B0,,?artifact..effects,unknown,gap
 0x0047B230,,?artifact..effects,unknown,gap
-0x0047B240,,?artifact..effects,unknown,gap
-0x0047B320,CdPlayer_Open,CdPlayer,named,"manual: MCI cdaudio open, TMSF, aux volume devices (module name inferred from SJE_CdPlayerClass; lies between artifact and effects)"
-0x0047B550,,?artifact..effects,unknown,gap
-0x0047B610,,?artifact..effects,unknown,gap
-0x0047B640,,?artifact..effects,unknown,gap
-0x0047B660,,?artifact..effects,unknown,gap
-0x0047B6D0,,?artifact..effects,unknown,gap
+0x0047B240,CdPlayer_ErrorString,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047B320,CdPlayer_Open,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp (module name inferred from SJE_CdPlayerClass)
+0x0047B550,CdPlayer_Close,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047B610,CdPlayer_AddTrack,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047B640,CdPlayer_ClearPlaylist,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047B660,CdPlayer_GetVolume,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047B6D0,CdPlayer_Play,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
 0x0047B740,,?artifact..effects,unknown,gap
-0x0047B990,,?artifact..effects,unknown,gap
-0x0047BA60,,?artifact..effects,unknown,gap
-0x0047BB40,,?artifact..effects,unknown,gap
-0x0047BCC0,,?artifact..effects,unknown,gap
-0x0047BD70,,?artifact..effects,unknown,gap
-0x0047BDA0,,?artifact..effects,unknown,gap
-0x0047BDC0,CdPlayer_CheckDisc,CdPlayer,named,"manual: CD check: DRIVE_CDROM, MCI length 75/76 min, FMV file size (findings 2026-10-29)"
+0x0047B990,CdPlayer_PlayTrack,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047BA60,CdPlayer_Next,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047BB40,CdPlayer_Stop,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp (fade-out loop)
+0x0047BCC0,CdPlayer_SetVolume,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047BD70,CdPlayer_OnNotify,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047BDA0,CdPlayer_SetDrive,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp
+0x0047BDC0,CdPlayer_CheckDisc,CdPlayer,reconstructed,manual: retro68/Chaos/CdPlayer.cpp; passes on host and QEMU with the bundle FMVs
 0x0047C0B0,,?artifact..effects,unknown,gap
 0x0047C150,,?artifact..effects,unknown,gap
 0x0047C190,,?artifact..effects,unknown,gap
@@ -1153,16 +1153,16 @@ address,name,module,status,notes
 0x00497B40,,?effects..Flatwin,unknown,gap
 0x00497CF0,,?effects..Flatwin,unknown,gap
 0x00497E70,,?effects..Flatwin,unknown,gap
-0x00497F30,,?effects..Flatwin,unknown,gap
-0x00498120,,?effects..Flatwin,unknown,gap
+0x00497F30,CfgFile_Open,?CfgFile,named,manual: fopen with CD fallback and retry box; stub
+0x00498120,CfgFile_Close,?CfgFile,named,manual
 0x00498140,,?effects..Flatwin,unknown,gap
 0x00498160,,?effects..Flatwin,unknown,gap
-0x004981A0,,?effects..Flatwin,unknown,gap
+0x004981A0,CfgFile_DecryptedSize,?CfgFile,named,manual: checksum over 0x14-byte header; stub
 0x00498260,,?effects..Flatwin,unknown,gap
 0x004982C0,,?effects..Flatwin,unknown,gap
-0x004982F0,,?effects..Flatwin,unknown,gap
+0x004982F0,CfgFile_Write,?CfgFile,named,manual
 0x00498320,,?effects..Flatwin,unknown,gap
-0x00498380,,?effects..Flatwin,unknown,gap
+0x00498380,CfgFile_ReadDecrypted,?CfgFile,named,manual: decoder 0x00498410; stub
 0x00498410,,?effects..Flatwin,unknown,gap
 0x00498580,,?effects..Flatwin,unknown,gap
 0x00498720,,?effects..Flatwin,unknown,gap
@@ -1801,14 +1801,16 @@ address,name,module,status,notes
 0x004D4B50,,?Intrface..Main,unknown,gap
 0x004D4B90,,?Intrface..Main,unknown,gap
 0x004D4BA0,,?Intrface..Main,unknown,gap
+0x004D4BD0,Main_MemoryErrorHandler,Main,named,manual: SmartHeap error handler (data-referenced)
 0x004D4C10,,?Intrface..Main,unknown,gap
-0x004D4D40,,?Intrface..Main,unknown,gap
-0x004D4FD0,,Main,unknown,assert
-0x004D5170,Game_LoadConfig,Main,named,"manual: reads CDRomDrive.cfg, Install Type.cfg and the [*] settings (module inferred)"
-0x004D9310,,?Main..Map,unknown,gap
+0x004D4D40,Main_FrameTick,Main,named,manual: frame limiter / fps; stub
+0x004D4FD0,Main_InitDirectDraw,Main,named,manual: primary + back buffer through the DDraw wrapper; stub until the software DirectDraw
+0x004D5170,Game_LoadConfig,Main,named,"manual: partly reconstructed in retro68/Chaos/Main.cpp (CDRomDrive.cfg, Install Type.cfg, seed, UseWinCursor); ~160 chaos.cfg keys open"
+0x004D9310,Main_ParseCommandLine,Main,named,"manual: command line switches (windowed, debug, AI tests); stub in Unported.cpp"
 0x004D99E0,,?Main..Map,unknown,gap
-0x004D9BF0,WinMain,Main,named,"manual: entry from the CRT; init, CD player, intro FMV, main loop (module inferred: lies after Main.cpp asserts)"
-0x004DA8A0,,?Main..Map,unknown,gap
+0x004D9BF0,WinMain,Main,reconstructed,manual: retro68/Chaos/Main.cpp; CFG decryption loop via CfgFile stubs
+0x004DA8A0,Main_Shutdown,Main,reconstructed,manual: retro68/Chaos/Main.cpp; decrypted-CFG cleanup via stub
+0x004DABD0,MainWndProc,Main,reconstructed,"manual: retro68/Chaos/Main.cpp (window procedure; only referenced as data, not a Ghidra function after auto-analysis)"
 0x004DB0B0,,?Main..Map,unknown,gap
 0x004DB390,,?Main..Map,unknown,gap
 0x004DB7B0,,?Main..Map,unknown,gap
@@ -2512,7 +2514,7 @@ address,name,module,status,notes
 0x00535D70,,?NetLoad..RealmView,unknown,gap
 0x00535E50,,?NetLoad..RealmView,unknown,gap
 0x005364A0,,?NetLoad..RealmView,unknown,gap
-0x005364D0,Prefs_Load,Prefs,named,"manual: CFG/prefs.cfg incl. [VIDEO] IsHighRes, WindowSize (module inferred)"
+0x005364D0,Prefs_Load,Prefs,named,manual: partly reconstructed in retro68/Chaos/Prefs.cpp (MOUSE/VIDEO/SOUND); NETGAME/TOOLTIP open (module inferred)
 0x00536EE0,,?NetLoad..RealmView,unknown,gap
 0x005372F0,,?NetLoad..RealmView,unknown,gap
 0x005375F0,,?NetLoad..RealmView,unknown,gap
@@ -2580,9 +2582,9 @@ address,name,module,status,notes
 0x00540260,,?Scanner..script,unknown,gap
 0x005402A0,,?Scanner..script,unknown,gap
 0x005403D0,,?Scanner..script,unknown,gap
-0x00540460,,?Scanner..script,unknown,gap
+0x00540460,Screen_Push,Screen,reconstructed,manual: retro68/Chaos/Screen.cpp (module inferred)
 0x00540550,,?Scanner..script,unknown,gap
-0x005406E0,,?Scanner..script,unknown,gap
+0x005406E0,Screen_RunMainLoop,Screen,reconstructed,manual: retro68/Chaos/Screen.cpp (module inferred)
 0x005407D0,,?Scanner..script,unknown,gap
 0x00540880,,?Scanner..script,unknown,gap
 0x005408B0,,?Scanner..script,unknown,gap
@@ -2653,7 +2655,7 @@ address,name,module,status,notes
 0x00555D40,,?script..speechctrl,unknown,gap
 0x00555E10,,?script..speechctrl,unknown,gap
 0x00555EC0,,?script..speechctrl,unknown,gap
-0x00555F20,,?script..speechctrl,unknown,gap
+0x00555F20,Sound_Init,?script..speechctrl,named,manual: DirectSound
 0x00556590,,?script..speechctrl,unknown,gap
 0x00556750,,?script..speechctrl,unknown,gap
 0x00556CC0,,?script..speechctrl,unknown,gap
@@ -2810,16 +2812,16 @@ address,name,module,status,notes
 0x0056ECE0,,?speechctrl..end,unknown,gap
 0x0056F090,,?speechctrl..end,unknown,gap
 0x0056F140,,?speechctrl..end,unknown,gap
-0x0056F170,,?speechctrl..end,unknown,gap
-0x0056F310,,?speechctrl..end,unknown,gap
-0x0056F3F0,,?speechctrl..end,unknown,gap
+0x0056F170,Text_Get,?speechctrl..end,named,manual: string table lookup by id; stub
+0x0056F310,DDraw_InitFullscreen,?speechctrl..end,named,"manual: DirectDrawCreate, QI IDirectDraw2, SetCooperativeLevel 0x11, SetDisplayMode"
+0x0056F3F0,DDraw_InitWindowed,?speechctrl..end,named,manual
 0x0056F650,,?speechctrl..end,unknown,gap
-0x0056F6F0,,?speechctrl..end,unknown,gap
+0x0056F6F0,DDraw_CreateSurface,?speechctrl..end,named,manual: surface wrapper (IDirectDrawSurface + QI surface3)
 0x0056FBD0,,?speechctrl..end,unknown,gap
 0x0056FCD0,,?speechctrl..end,unknown,gap
 0x0056FDB0,,?speechctrl..end,unknown,gap
 0x0056FF70,,?speechctrl..end,unknown,gap
-0x00570040,,?speechctrl..end,unknown,gap
+0x00570040,DDraw_ClearSurface,?speechctrl..end,named,manual: Blt with DDBLT_COLORFILL
 0x00570140,,?speechctrl..end,unknown,gap
 0x00570340,,?speechctrl..end,unknown,gap
 0x00570560,,?speechctrl..end,unknown,gap

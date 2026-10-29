@@ -11,6 +11,11 @@ Writes:
                        number (Track02 ... Track13), as CFG/music.cfg counts
                        them. Cut from the raw image sectors, so the samples are
                        bit-identical to what MCI "cdaudio" plays on Windows.
+  <out_dir>/Music/toc.txt  the disc's table of contents ("track <n> <first
+                       frame> data|audio" lines and "leadout <frame>", frames
+                       of 1/75 s from the start of track 1), so the port's
+                       MCI cdaudio reports the same lengths and positions as
+                       the CD (the game's CD check wants the disc length).
 
 Music formats: aiff (16-bit big-endian PCM, 44.1 kHz stereo, exact; default),
 aifc-ima4 (IMA 4:1, decoded by the Sound Manager itself; about a quarter of
@@ -98,6 +103,16 @@ def extract_audio(image, track, start, count, music_dir, fmt):
     print(f"track {track['number']:2d}: {count / FRAMES_PER_SECOND:7.2f} s -> {out}")
 
 
+def write_toc(spans, total, music_dir):
+    path = os.path.join(music_dir, "toc.txt")
+    with open(path, "w") as out:
+        for track, start, _count in spans:
+            kind = "data" if track["mode"].startswith("MODE") else "audio"
+            out.write(f"track {track['number']} {start} {kind}\n")
+        out.write(f"leadout {total}\n")
+    print(f"toc: {len(spans)} tracks, {total} frames -> {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("cue")
@@ -108,11 +123,13 @@ def main():
     image, tracks = parse_cue(args.cue)
     os.makedirs(args.out_dir, exist_ok=True)
     music_dir = os.path.join(args.out_dir, "Music")
-    for track, start, count in track_spans(image, tracks):
+    spans = track_spans(image, tracks)
+    os.makedirs(music_dir, exist_ok=True)
+    write_toc(spans, os.path.getsize(image) // SECTOR, music_dir)
+    for track, start, count in spans:
         if track["mode"].startswith("MODE"):
             extract_data(image, start, count, args.out_dir)
         elif args.music != "none":
-            os.makedirs(music_dir, exist_ok=True)
             extract_audio(image, track, start, count, music_dir, args.music)
 
 

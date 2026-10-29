@@ -87,5 +87,9 @@ The pm8500 opens a second window for its AV video card; the default
 
 ## Status (2026-10-29)
 
-Copied from JA2 PPC and adapted to the Mana bundle layout; not run for this
-port yet (needs a first `ManaPPC.bin`, Phase 1 of docs/plan.md).
+First QEMU runs with the Phase 1 build: ManaPPC starts from Startup Items,
+opens its 640x480 window (black until the software DirectDraw), passes the
+reconstructed CD check and streams Music/Track02.aiff through the Sound
+Manager (track end and loop logged at 110.7 s and 220.8 s). Deploy skips
+game files whose names exceed HFS's 31 characters. The data copy (with
+418 MB of AIFF music) takes several minutes the first time.

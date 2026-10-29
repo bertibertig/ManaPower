@@ -40,7 +40,7 @@ QEMU_BIN="${QEMU_BIN:-qemu-system-ppc}"
 EMU_SCREENSHOTS="${EMU_SCREENSHOTS:-20}"
 # Top-level entries of the game bundle beside the app (the Windows install
 # tree plus FMV/ and Music/ from the CD, see tools/extract_cd.py).
-MANA_DATA_ITEMS="AI Bitmaps CFG Creatures Cursors Interface Portraits Realms Save Sounds SpeechBox Sprites Text Wizards FMV Music"
+MANA_DATA_ITEMS="CDROMDrive.cfg Nl.cfg AI Bitmaps CFG Creatures Cursors Interface Portraits Realms Save Sounds SpeechBox Sprites Text Wizards FMV Music"
 INSTALL_CD="${EMU_INSTALL_CD:-}"
 # Mirror the PowerBook G3 Lombard test machine as far as mac99 allows:
 # G3 (750, no AltiVec), PMU, 384 MB, 1024x768 at 16-bit (the LCD panel).
@@ -125,6 +125,12 @@ copy_tree() {
         # unexpanded pattern.
         [[ -e "$entry" ]] || continue
         name=$(basename -- "$entry")
+        # HFS names have at most 31 characters (docs/todo.md: long game
+        # file names need a mapping in the platform layer).
+        if (( ${#name} > 31 )); then
+            printf 'skipping %s (name longer than 31 characters)\n' "$entry" >&2
+            continue
+        fi
         if [[ -d "$entry" ]]; then
             copy_tree "$entry" "$target:$name"
         else
@@ -168,7 +174,11 @@ deploy() {
         printf 'copying the game data into the image (once per data change)\n'
         for file in $MANA_DATA_ITEMS; do
             hfs hdel -r "$folder:$file" 2>/dev/null || true
-            [[ -e "$bundle/$file" ]] && copy_tree "$bundle/$file" "$folder:$file"
+            if [[ -d "$bundle/$file" ]]; then
+                copy_tree "$bundle/$file" "$folder:$file"
+            elif [[ -f "$bundle/$file" ]]; then
+                hfs hcopy -r "$bundle/$file" "$folder:$file"
+            fi
         done
         touch "$DATA_STAMP"
     fi

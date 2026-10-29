@@ -6,6 +6,7 @@
 //   tools/ghidra_headless.sh run DecompileRefs.java 0x0041a2b0
 //   tools/ghidra_headless.sh run DecompileRefs.java callers:0x0041a2b0
 //   tools/ghidra_headless.sh run DecompileRefs.java refs:0x006bb391
+// Several arguments may be given; each function is printed once.
 // @category ManaPPC
 import ghidra.app.decompiler.*;
 import ghidra.app.script.GhidraScript;
@@ -18,9 +19,9 @@ import java.util.*;
 public class DecompileRefs extends GhidraScript {
     @Override
     public void run() throws Exception {
-        String arg = getScriptArgs()[0];
         Set<Function> funcs = new LinkedHashSet<>();
         Listing listing = currentProgram.getListing();
+        for (String arg : getScriptArgs()) {
         if (arg.startsWith("refs:")) {
             for (Reference r : getReferencesTo(toAddr(arg.substring(5)))) {
                 Function f = getFunctionContaining(r.getFromAddress());
@@ -40,6 +41,7 @@ public class DecompileRefs extends GhidraScript {
         } else if (arg.startsWith("0x")) {
             Address a = toAddr(arg);
             Function f = getFunctionContaining(a);
+            if (f == null) f = createFunction(a, null); // e.g. a window proc only referenced as data
             if (f != null) funcs.add(f);
         } else {
             for (Data d : listing.getDefinedData(true)) {
@@ -52,6 +54,7 @@ public class DecompileRefs extends GhidraScript {
                     if (f != null) funcs.add(f);
                 }
             }
+        }
         }
         DecompInterface di = new DecompInterface();
         di.openProgram(currentProgram);

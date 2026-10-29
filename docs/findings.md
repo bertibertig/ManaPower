@@ -229,3 +229,55 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   0x0056F717 (vtable +0x18, CreateSurface), called from 0x004D4FD0. Seen
   twice (once with the GDI renderer, once at 640x480 after skipping the
   intro); a rerun of the same steps works.
+
+## 2026-10-29 — Phase 1 start: WinMain, CD player, main loop
+
+### Start-up sequence (WinMain 0x004D9BF0)
+
+1. SmartHeap error handler; for every `Cfg/Encrypted/*.cfg` the CfgFile
+   class (0x00497F30 open, 0x004981A0 size with a checksum over a 0x14-byte
+   header, 0x00498380 decode via 0x00498410) writes the plain copy to
+   `cfg/`; Main_Shutdown (0x004DA8A0) deletes each plain copy again if it
+   still equals the decoded data. So the plain CFGs are temporary; the
+   encrypted ones are the source.
+2. Command line (0x004D9310), mutex, `QueryCancelAutoPlay`, CoInitialize,
+   Game_LoadConfig (0x004D5170: CDRomDrive.cfg, `cfg\Install Type.cfg`,
+   ~160 keys of `cfg\chaos.cfg`), CPU detection, prefs (0x005364D0, object
+   at 0x006BB370, packed: +0x0D IsHighRes, +0x21 PlayFMV, +0x39
+   SoundEnabled, +0x3D CDMusicEnabled, +0x41 MusicVolume default 9, +0x45
+   SFXVolume default -250).
+3. Window class "CHAOS", title "_chaos_", 640x480 or 800x600; fullscreen
+   style 0x92080008, windowed 0x12CA0000 (needs 16-bit desktop).
+4. CD check with Abort/Retry/Ignore (Ignore = no-CD mode), DirectSound
+   ("Sounds"), DirectX version >= 0x600, AMStream, disk size (the original
+   multiplies the *total* clusters: >= 50 MB disk), CD player open +
+   volume, DirectDraw (0x004D4FD0), AMStream video, intro FMVs
+   (`%sfmv/intro0.avi`, then intro1 if the first was not skipped; offset
+   (0,60) or (80,120) in high-res), spells/objects/ai/chatmessage cfgs.
+5. `Screen_Push(0x006348F0)` and the message loop 0x005406E0: PeekMessage/
+   GetMessage, MM_MCINOTIFY -> CdPlayer_OnNotify, frame limiter
+   0x004D4D40 and `screen->Update()` (vtable +0x10) while active
+   (WM_ACTIVATEAPP). Screens form a stack of up to 15 (0x006D1548).
+- Window procedure 0x004DABD0: key messages and WM_CHAR go to the top
+  screen (vtable +0x14); Alt+Q (scan code 0x10) quits; mouse messages only
+  update the cursor (input is DirectInput otherwise).
+
+### CD player (0x006344E8, 0x0047B240-0x0047BDC0)
+
+- Playlist of up to 99 CD track numbers, copied when playing; plays
+  `from T to T+1` in TMSF with MCI_NOTIFY, the last disc track from T only;
+  on MCI_NOTIFY_SUCCESSFUL the next entry, looping if requested. Volume
+  0-15 on every aux CD device (`level * 0x11111111`); 0 stops and disables
+  playing; Stop(fade) lowers the volume one step per (1000/level)/2 ms.
+- `Game_UpdateMusic` (0x00465F20) feeds the playlist from music.cfg.
+
+### Port results
+
+- Host build (tools/host_run.sh) and QEMU 9.2.2 run WinMain to the main
+  loop with the reconstructed CD check passing on the bundle (FMV sizes,
+  MCI length 75:43:10 from Music/toc.txt). Host: track 2 identified in
+  the played audio (match_track score 1.000), its end after 111.03 s
+  posts MM_MCINOTIFY and the playlist restarts.
+- HFS file names are limited to 31 characters; the game has files with
+  longer names (sounds, interface pictures, `screen (Battle End -
+  Victory).cfg`). The platform layer needs a name mapping (Phase 2).

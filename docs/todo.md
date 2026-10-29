@@ -51,19 +51,39 @@ Keep this current: tick items off when done, add what you discover.
 
 ## Phase 1 — Platform layer + host build
 
-- [ ] `retro68/CMakeLists.txt` (C++ game, C platform), SDL2 submodule and
-      patches from JA2 PPC
-- [ ] Port JA2 shims: win32 files/INI/messages/timers, software DirectDraw,
-      SDL input, Sound Manager channels, MSVC rand/qsort
-- [ ] `mci_cdaudio.c` from `Music/` + aux volume
-- [ ] Screen scaler in the DirectDraw present path (fill 800x600 and
-      1024x768 displays from 640x480/800x600; mouse mapped back;
-      `display_scale`, `display_mode` options)
+- [x] `retro68/CMakeLists.txt` (C++ game, C platform), SDL2 submodule and
+      patches from JA2 PPC, bundle (game + FMV + Music + options.cfg)
+- [x] Win32 shims from JA2: files/find/paths (every drive letter = bundle
+      root), INI with cache and writing, window class/messages/key state,
+      message boxes (logged, default button), timers, COM stubs
+- [x] `mci_cdaudio.c` from `Music/` + aux volume; `extract_cd.py` writes
+      `Music/toc.txt`; host dump (`MANA_MCI_DUMP`) for match_track
+- [x] Reconstructed: WinMain, MainWndProc, Main_Shutdown, CdPlayer (all),
+      Screen_Push + main loop; partly: Game_LoadConfig, Prefs_Load
+- [x] Host build `tools/host_run.sh`; QEMU 9.2.2 smoke test (window, CD
+      check, main loop)
+- [ ] Music audible on real hardware: PowerBook test (QEMU log: see
+      2026-10-29 findings); `mac-hw-test`
+- [ ] Software DirectDraw as COM interfaces (IDirectDraw2,
+      IDirectDrawSurface3 vtable order as used by 0x0056F310-0x00571050)
+      over JA2's sgp_ddraw.c; Main_InitDirectDraw; present + scaler
+      (fill 800x600/1024x768; mouse mapped back; `display_scale`,
+      `display_mode`)
+- [ ] DirectInput (keyboard/mouse) — the window procedure ignores mouse
+      messages, input comes from DirectInput
+- [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels
 - [ ] `jpeg_read` on IJG libjpeg
-- [ ] Autotest runner (`mana_autotest.c`), profiler (`mana_prof.c`),
-      `tools/host_run.sh`
+- [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
+- [ ] HFS 31-character limit: map long game file names (sounds,
+      interface pictures, `screen (Battle End - Victory).cfg`); the
+      emulator deploy skips them for now
+- [ ] Encrypted CFG decoder (CfgFile 0x00497F30-0x00498720) — WinMain
+      decrypts on every start; until then the bundle's plain cfgs are used
+- [ ] Rest of Game_LoadConfig (chaos.cfg) and Prefs_Load (NETGAME,
+      TOOLTIP), command line parser, frame limiter, string table
+      (Text_Get 0x0056F170)
+- [ ] First screen 0x006348F0: replace the stand-in in Unported.cpp
 - [ ] App data folder on the PowerBook: the magicmac FTP root (machine
       `powerbook-g3-mana`, empty since 2026-10-29) must be the folder the
       app reads data from and writes logs to when started via LaunchAPPL;
       check how JA2 PPC resolves this and which Mac folder the root is
-- [ ] Reconstruct `Main.cpp`
