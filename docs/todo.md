@@ -38,4 +38,8 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] `jpeg_read` on IJG libjpeg
 - [ ] Autotest runner (`mana_autotest.c`), profiler (`mana_prof.c`),
       `tools/host_run.sh`
+- [ ] App data folder on the PowerBook: the magicmac FTP root (machine
+      `powerbook-g3-mana`, empty since 2026-10-29) must be the folder the
+      app reads data from and writes logs to when started via LaunchAPPL;
+      check how JA2 PPC resolves this and which Mac folder the root is
 - [ ] Reconstruct `Main.cpp`

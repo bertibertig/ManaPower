@@ -5,11 +5,15 @@ description: Deploy and run a Mana PPC build on the real PowerBook G3 Lombard (M
 
 # Real-hardware test on the PowerBook G3
 
-Machine id: `powerbook-g3` (config `~/.config/classic-mac-hardware/machines.json`,
-which holds the Mac's LAN address; G3 333 MHz, 384 MB, Mac OS 9.2.2, Open Transport).
-On the Mac, RumpusFTP (port 21) and LaunchAPPLServer (TCP, port 1984) must be
-running. The FTP root is the folder the app runs in; the game data folders (`CFG/`, `Creatures/`, ..., `FMV/`, `Music/`) and
-`options.cfg` live there, and debug logs are written there.
+Machine id: `powerbook-g3-mana` (config `~/.config/classic-mac-hardware/machines.json`,
+outside the repo, which holds the Mac's LAN address and FTP credentials; G3 333 MHz,
+384 MB, Mac OS 9.2.2, Open Transport). It is the same PowerBook as JA2 PPC's
+`powerbook-g3`, but logs in to RumpusFTP as its own user (`magicmac`), whose
+FTP root is a separate folder for Mana: never use `powerbook-g3` for Mana
+tests, since that account's root holds JA2's test data. On the Mac,
+RumpusFTP (port 21) and LaunchAPPLServer (TCP, port 1984) must be running.
+The magicmac FTP root is the folder the Mana app runs in; the game data
+folders and `options.cfg` live there, and debug logs are written there.
 
 ## 0. Is the Mac up?
 
@@ -44,7 +48,7 @@ python3 tools/machw.py autotest tests/autotest/smoke.txt \
 - Keep reusable scripts in `tests/autotest/`; write a new one per feature
   and commit it with the feature. Read the PNGs before reporting.
 - `python3 tools/machw.py call TOOL '{json}'` issues raw MCP calls
-  (e.g. `list_directory '{"machine":"powerbook-g3","path":"/"}'`).
+  (e.g. `list_directory '{"machine":"powerbook-g3-mana","path":"/"}'`).
 
 Comparing with the Windows original: take the same states in the
 reference (`winref` skill, same coordinates and waits; e.g.
@@ -61,11 +65,11 @@ panels, Finder dialogs, hardware).
 ## 1. Connection
 
 1. `list_machines`
-2. `test_connection(machine="powerbook-g3", test_launchappl=true)`
+2. `test_connection(machine="powerbook-g3-mana", test_launchappl=true)`
 
 ## 2. Prepare a bounded run
 
-- `delete_files(machine="powerbook-g3", path="/ManaPPC-Debug.log")` — always,
+- `delete_files(machine="powerbook-g3-mana", path="/ManaPPC-Debug.log")` — always,
   so the log contains only this run. Same for `/MANAPROF.csv` on profile runs.
 - If `options.cfg` changed, `upload_file` it to `/options.cfg`.
 - Game data on the Mac only changes when the bundle data changed (rare; ~1 GB).
@@ -84,7 +88,7 @@ ffmpeg -y -f v4l2 -framerate 30 -video_size 1024x768 -i /dev/video0 \
   -t 45 -an -c:v libx264 -preset ultrafast -crf 18 $OUT/run.mp4
 ```
 
-`execute_binary(machine="powerbook-g3", platform="ppc",
+`execute_binary(machine="powerbook-g3-mana", platform="ppc",
 binary_path="<abs path>/retro68/build-german-debug/ManaPPC.bin")`
 
 The MCP timeout does not kill the app on the Mac; a hung app needs the user
@@ -92,10 +96,10 @@ The MCP timeout does not kill the app on the Mac; a hung app needs the user
 
 ## 4. Collect evidence
 
-- `download_file(machine="powerbook-g3", remote_path="/ManaPPC-Debug.log",
+- `download_file(machine="powerbook-g3-mana", remote_path="/ManaPPC-Debug.log",
   local_path="<scratchpad>/ManaPPC-Debug.log")` and read it before diagnosing.
 - Profile runs: also `/MANAPROF.csv` (see `mana-profile`).
-- `mac://powerbook-g3/logs/latest` is LaunchAPPL's `PT_Log` (crash/exit info).
+- `mac://powerbook-g3-mana/logs/latest` is LaunchAPPL's `PT_Log` (crash/exit info).
 - Frames from the capture:
   `ffmpeg -y -i $OUT/run.mp4 -vf fps=1/3 $OUT/frame-%02d.png`, then read
   the PNGs and compare them with log timestamps and the Windows original.

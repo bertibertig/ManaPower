@@ -132,9 +132,9 @@ In the MCP client, perform these checks in order:
 
 1. Call `list_machines` and confirm the G3 is listed as PPC/Open Transport.
 2. Call `test_connection` with `test_launchappl=true`.
-3. Call `execute_binary` with `machine="powerbook-g3"`, `platform="ppc"`,
+3. Call `execute_binary` with `machine="powerbook-g3-mana"`, `platform="ppc"`,
    and the absolute local path to `ManaPPC.bin`.
-4. Call the `mac://powerbook-g3/logs/latest` resource, or use
+4. Call the `mac://powerbook-g3-mana/logs/latest` resource, or use
    `download_file` for `PT_Log` and `ManaPPC-Debug.log`.
 
 `execute_binary` transfers the `.bin` and launches it in one operation. Use

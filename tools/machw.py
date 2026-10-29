@@ -211,7 +211,7 @@ def run_autotest(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--machine", default="powerbook-g3")
+    parser.add_argument("--machine", default="powerbook-g3-mana")
     commands = parser.add_subparsers(dest="command", required=True)
     call = commands.add_parser("call", help="raw MCP tool calls")
     call.add_argument("calls", nargs="+", help="TOOL JSON [TOOL JSON ...]")

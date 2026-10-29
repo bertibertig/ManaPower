@@ -91,5 +91,9 @@ section last.
 - Wine 11.20, CDEmu (daemon + `vhba` loaded), gst-libav (Indeo 4 for
   Wine's winegstreamer), Ghidra 12.1.2 (`/opt/ghidra`), Retro68 GCC 16.1,
   QEMU/DingusPPC images from JA2 PPC (shared read-only).
+- PowerBook test access: machine `powerbook-g3-mana` in the local
+  classic-mac-hardware `machines.json` (FTP user `magicmac`, own root,
+  separate from JA2's `mac` user). Connection test 2026-10-29: FTP login
+  ok, root empty, LaunchAPPL port 1984 open.
 - REA `binary_overview` on the whole exe hit the client deadline; use
   per-function REA calls and Ghidra headless for whole-binary passes.
