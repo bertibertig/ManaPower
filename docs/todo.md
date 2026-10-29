@@ -113,9 +113,12 @@ Keep this current: tick items off when done, add what you discover.
       640-480.JPG" via jpeg_read, [TEXTBUTTON_n] Font/Rect1/Rect2/Text =
       STR id, [TEXT_1] version). Menu sprites (Buttons, border, CheckBox)
       are 16-bit without palettes; cursors.spr has one palette.
-      Order: jpeg_read (platform: a JPEG decoder, IJG semantics to be
-      compared with winref pixels), SPR loader (re/formats/spr.md), SFT
-      fonts (0x0049C100), blitters, cursor, interface cfg + dialog
+      Done: jpeg_read (bit-identical), SPR loader + 16-bit blitter
+      (x86-verified). Next: fonts (re/formats/sft.md; glyphs are 8-bit
+      paletted frames: needs the palette/effect builders 0x00568130 and
+      0x005643E0 (cfg\tables.cfg) and the 8-bit blitters 0x00564A80,
+      asm 0x00576882/0x005772EA via DAT_006A1AE4), text drawing
+      0x0049C300, cursor (cursors.spr, paletted), interface cfg + dialog
       framework, boot screen, main menu
 - [x] `jpeg_read` (Platform/jpeg.c) on libjpeg-turbo 2.1.1 C decoder:
       bit-identical to the original jpeg.dll for the menu background and
