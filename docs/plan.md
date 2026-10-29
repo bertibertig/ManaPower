@@ -142,18 +142,35 @@ measuring on the PowerBook, Phase 6).
 
 The original renders at 640x480 or 800x600 in 16 bpp (`IsHighRes`).
 Requirement (2026-10-29): the port supports 800x600 and 1024x768 Mac
-displays. Plan: the game keeps its two original modes 1:1 (same layout,
-same pixels); the platform layer's DirectDraw `SetDisplayMode` picks the
-Mac screen mode:
+displays. Decision (2026-10-29): **the game picture fills the screen.**
 
-- 800x600 display: high-res mode fills the screen 1:1; low-res mode is
-  centered (or the display switches to 640x480 where available).
-- 1024x768 display (PowerBook LCD): the 800x600 picture is centered 1:1
-  with a black border by default; optional scaling (nearest/bilinear, a
-  setting in `options.cfg`) where the hardware is fast enough.
+The game keeps its two original modes unchanged internally (same layout,
+same 16-bit back buffer, same pixels as Windows); only the present step of
+the platform layer's DirectDraw (`Flip`/primary `Blt`) scales the finished
+frame to the Mac screen. All modes are 4:3, so scaling keeps the aspect:
 
-Whether the display itself switches mode (Display Manager) or stays at its
-native resolution is a per-machine option, since LCDs scale badly.
+| Game mode | 800x600 display | 1024x768 display |
+|---|---|---|
+| 640x480 | scaled x1.25 | scaled x1.6 |
+| 800x600 | 1:1 | scaled x1.28 |
+
+- Scaler in `Platform/ddraw.c` (present path): precomputed column/row
+  tables, nearest neighbour as the fast default; a smoothing filter
+  (bilinear on RGB555) as an `options.cfg` setting once measured on the
+  PowerBook. Mouse coordinates are mapped back through the same tables
+  (game logic always sees 640x480/800x600 coordinates).
+- Dirty rectangles stay in game coordinates and are scaled outward
+  (rounded to cover all touched screen pixels) before presenting, so the
+  JA2-style partial present keeps working.
+- `options.cfg` `display_scale=fill|center` (`center` = 1:1 with black
+  border) and `display_mode=native|switch` (switch the Mac display to the
+  game's size via the Display Manager where the monitor offers it; LCDs
+  stay native by default).
+- Comparison with Windows (`compare_screens.py`) uses the unscaled back
+  buffer, which autotest `shot` saves; the scaled screen is checked
+  visually only.
+- Performance: scaling 800x600 → 1024x768 writes the whole 1.5 MB screen
+  on a full refresh; measure in Phase 8 (`mana-profile`, zone `blit`).
 
 ## Phases
 

@@ -27,10 +27,8 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] `tools/x86oracle/` (Unicorn): run one pure function from the exe
 - [ ] `re/formats/`: SPR, ANI, CFG (plain + encrypted), SFT, MAP/MPS/NOD/
       EVT, TTD, WZD, FP, TAG, save games
-- [ ] Resolutions: the port must run on 800x600 and 1024x768 displays
-      (user requirement 2026-10-29). The original has only 640x480 and
-      800x600 (16 bpp); decide how the game picture is shown on a
-      1024x768 screen (see plan.md, "Display modes")
+- [x] Display modes decided: fill the screen (scale in the DirectDraw
+      present path), see plan.md "Display modes" (2026-10-29)
 - [ ] Copy the Mac OS 9 docs reference (`resources/os9docs-master`,
       `MAC_OS9_GAME_DEVELOPMENT.md`) from JA2 PPC locally (git-ignored)
 
@@ -41,6 +39,9 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] Port JA2 shims: win32 files/INI/messages/timers, software DirectDraw,
       SDL input, Sound Manager channels, MSVC rand/qsort
 - [ ] `mci_cdaudio.c` from `Music/` + aux volume
+- [ ] Screen scaler in the DirectDraw present path (fill 800x600 and
+      1024x768 displays from 640x480/800x600; mouse mapped back;
+      `display_scale`, `display_mode` options)
 - [ ] `jpeg_read` on IJG libjpeg
 - [ ] Autotest runner (`mana_autotest.c`), profiler (`mana_prof.c`),
       `tools/host_run.sh`
