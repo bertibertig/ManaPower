@@ -117,7 +117,9 @@ Keep this current: tick items off when done, add what you discover.
       compared with winref pixels), SPR loader (re/formats/spr.md), SFT
       fonts (0x0049C100), blitters, cursor, interface cfg + dialog
       framework, boot screen, main menu
-- [ ] `jpeg_read` on IJG libjpeg
+- [x] `jpeg_read` (Platform/jpeg.c) on libjpeg-turbo 2.1.1 C decoder:
+      bit-identical to the original jpeg.dll for the menu background and
+      30 random game JPEGs (tools/wintest/jpegcheck.c under Wine)
 - [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
 - [ ] HFS 31-character limit: map long game file names (sounds,
       interface pictures, `screen (Battle End - Victory).cfg`); the

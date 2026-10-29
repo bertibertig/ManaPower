@@ -350,3 +350,18 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   the CD fallback for standard installs) and parsed with mmio on memory.
 - Text_Get (0x0056F170) reads [STRINGS] STR_%02d from a language file
   (32 callers use cfg\common dialog text.cfg).
+
+## 2026-10-29 — jpeg.dll
+
+- jpeg.dll (30 Oct 1998) is the IJG example decoder read_JPEG_file
+  (jpeg_create_decompress with library version 61, stdio source, default
+  parameters: ISLOW IDCT, fancy upsampling, RGB) plus a scanline callback
+  that stores min(width, row/3) pixels per row for at most `height` rows,
+  packed by truncation: 565 `(r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3`,
+  555 `(r & 0xF8) << 7 | (g & 0xF8) << 2 | b >> 3`. Export:
+  `bool __fastcall jpeg_read(char *path, void *pixels, int width,
+  int pitch, int height, int rgb555)`.
+- libjpeg-turbo 2.1.1's C decoder gives identical pixels (menu background
+  and 30 random game JPEGs, compared with the DLL run under Wine by
+  tools/wintest/jpegcheck.c). IJG 7+ would not: it changed the chroma
+  upsampling.

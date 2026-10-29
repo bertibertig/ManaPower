@@ -37,6 +37,34 @@ set(MANA_PLATFORM_SOURCES
     third_party/indeo4/ivi_dsp.c
     third_party/indeo4/indeo4_api.c
     third_party/indeo4/compat/ffcompat.c
+    Platform/jpeg.c
+    third_party/libjpeg/jdapimin.c
+    third_party/libjpeg/jdapistd.c
+    third_party/libjpeg/jdatasrc.c
+    third_party/libjpeg/jdcoefct.c
+    third_party/libjpeg/jdcolor.c
+    third_party/libjpeg/jddctmgr.c
+    third_party/libjpeg/jdhuff.c
+    third_party/libjpeg/jdinput.c
+    third_party/libjpeg/jdmainct.c
+    third_party/libjpeg/jdmarker.c
+    third_party/libjpeg/jdmaster.c
+    third_party/libjpeg/jdmerge.c
+    third_party/libjpeg/jdphuff.c
+    third_party/libjpeg/jdpostct.c
+    third_party/libjpeg/jdsample.c
+    third_party/libjpeg/jcomapi.c
+    third_party/libjpeg/jerror.c
+    third_party/libjpeg/jidctint.c
+    third_party/libjpeg/jidctfst.c
+    third_party/libjpeg/jidctflt.c
+    third_party/libjpeg/jidctred.c
+    third_party/libjpeg/jmemmgr.c
+    third_party/libjpeg/jmemnobs.c
+    third_party/libjpeg/jquant1.c
+    third_party/libjpeg/jquant2.c
+    third_party/libjpeg/jutils.c
+    third_party/libjpeg/jsimd_none.c
 )
 # The reconstructed game (C++), one file per original module.
 set(MANA_GAME_SOURCES
@@ -72,6 +100,12 @@ set_source_files_properties(Platform/ddraw.cpp Platform/amstream.cpp Platform/ds
 set(MANA_INDEO4_SOURCES
     third_party/indeo4/indeo4.c third_party/indeo4/ivi.c third_party/indeo4/ivi_dsp.c
     third_party/indeo4/indeo4_api.c third_party/indeo4/compat/ffcompat.c)
+# libjpeg-turbo's C decoder (IJG/BSD licences) for jpeg_read.
+file(GLOB MANA_LIBJPEG_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libjpeg/*.c)
+set_source_files_properties(${MANA_LIBJPEG_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/libjpeg;-std=gnu99;-O3;-w")
+set_source_files_properties(Platform/jpeg.c PROPERTIES
+    COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/libjpeg;-std=gnu99;-Wall")
 set_source_files_properties(${MANA_INDEO4_SOURCES} PROPERTIES
     COMPILE_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4/compat;-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu99;-O3;-w;-Wno-error=incompatible-pointer-types")
 # The game is MSVC 6 C++ (Latin-1 strings).

@@ -11,6 +11,7 @@
 
 #include "Chaos.h"
 #include "DDraw.h"
+#include <jpeg.h>
 #include "mana_platform.h"
 
 IDirectDraw *g_pDirectDraw;        // 0x006D796C
@@ -432,6 +433,19 @@ void DDSurface::BltKeyedTo(DDSurface *dest, int x, int y)
             DDSurface_RestoreLost(dest);
         }
     }
+}
+
+// Chaos.exe 0x00570F90 (__thiscall): the JPEG into the surface (the
+// display format decides 555/565).
+bool DDSurface::LoadJpeg(char *path)
+{
+    void *pixels = Lock();
+    bool loaded = false;
+    if (pixels != NULL) {
+        loaded = jpeg_read(path, pixels, m_nWidth, m_nPitch, m_nHeight, g_bRGB555) != 0;
+        m_pSurface->Unlock(pixels);
+    }
+    return loaded;
 }
 
 // Chaos.exe 0x00570D50 (__thiscall): the colour key from 8-bit RGB in the

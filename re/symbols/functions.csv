@@ -2833,7 +2833,7 @@ address,name,module,status,notes
 0x00570E10,,?speechctrl..end,unknown,gap
 0x00570EB0,,?speechctrl..end,unknown,gap
 0x00570EF0,,?speechctrl..end,unknown,gap
-0x00570F90,DDSurface_LoadJpeg,DDraw,named,manual: jpeg_read into the locked surface
+0x00570F90,DDSurface_LoadJpeg,DDraw,reconstructed,manual: retro68/Chaos/DDraw.cpp
 0x00570FE0,,?speechctrl..end,unknown,gap
 0x00571020,,?speechctrl..end,unknown,gap
 0x00571050,DDSurface_IsRGB555,DDraw,reconstructed,manual: retro68/Chaos/DDraw.cpp

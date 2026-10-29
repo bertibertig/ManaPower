@@ -24,6 +24,7 @@ struct DDSurface
     void BltTo(DDSurface *dest, int x, int y);
     void BltKeyedTo(DDSurface *dest, int x, int y);
     bool SetColorKeyRGB(BYTE red, BYTE green, BYTE blue);
+    bool LoadJpeg(char *path);
     int IsRGB555();
 
     int m_bVideoMemory;                 // +0x00

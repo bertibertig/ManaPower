@@ -1,0 +1,9 @@
+libjpeg-turbo 2.1.1 decompressor (C code only, no SIMD), copied from
+Chromium's third_party/libjpeg_turbo; IJG and BSD licences (LICENSE.md,
+README.ijg). Changes: jconfig.h without WITH_SIMD, jconfigint.h without
+thread-local storage.
+
+The game's jpeg.dll is the IJG 6a/6b example decoder (JPEG_LIB_VERSION
+61, default parameters); libjpeg-turbo's default decompression is derived
+from 6b. Platform/jpeg.c implements jpeg_read on it; tools/wintest/
+jpegcheck.c produces the reference from the original jpeg.dll.
