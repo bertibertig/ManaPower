@@ -4,8 +4,8 @@ Loaded by Sprite_Load (Chaos.exe 0x00564110, __thiscall on a 0x24-byte
 sprite object). The whole file is read into memory and used in place;
 the port must convert every little-endian field (and the 16-bit pixels)
 to native order once after loading, since the blitters read the image
-through pointers. Status: header and frame table known, frame body
-(RLE?) still open.
+through pointers. Status: 16-bit frames fully known (blitter verified against the
+original); sections +0x20/+0x24 and the 8-bit bodies open.
 
 ## Header (0x18 bytes)
 
@@ -42,7 +42,14 @@ then the frames.
 | +0x08 | height |
 | +0x1C | palette index; replaced by a pointer into the object's derived palette lists when loaded with palettes (0x005643E0 builds them from cfg\tables.cfg "Reducer" effects: STONE, REDTINT, METAL, ...) |
 | +0x20, +0x24 | offsets of further sections (pixel data ends at the first non-zero of +0x20, +0x24, +0x00) |
-| +0x2C | offset of the 16-bit pixel data from the frame header |
+| +0x28 | line table: `height` entries of (control offset, pixel offset), both from the frame header |
+
+Each line's control bytes are pairs: a transparent run, then an opaque
+count whose pixels follow in the line's pixel data (16-bit RGB565 for
+`palette = -1`, else 8-bit indices); a line ends when the runs add up
+to the width. The blitter draws at (x - hot x, y - hot y) into a target
+and clip rectangle set by 0x00564970/0x00564990 (asm 0x00579156,
+x86-verified in tools/x86oracle/test_sprite_blit.py).
 
 - 16-bit frames are RGB565; on an RGB555 display (g_bRGB555) the loader
   converts every pixel (0x00564360: `(p >> 1) & 0x7FE0 | p & 0x1F`).

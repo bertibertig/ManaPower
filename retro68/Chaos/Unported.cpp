@@ -141,6 +141,12 @@ void Cursor_Show(int)
     UNPORTED("0x0049A1B0", "Cursor_Show");
 }
 
+int Sprite_BuildEffects(Sprite *, int, int)
+{
+    UNPORTED("0x005643E0", "Sprite_BuildEffects (effect palettes)");
+    return 1;
+}
+
 void Main_ConfigError(const char *file)
 {
     UNPORTED("0x00495700", "Main_ConfigError");

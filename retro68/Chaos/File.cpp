@@ -55,6 +55,36 @@ bool GameFile::Open(const char *path, const char *mode)
     return m_pFile != NULL;
 }
 
+// Chaos.exe 0x00497CF0 (__fastcall): fopen; a file missing from a
+// standard or minimal installation is looked for on the CD (retry box).
+FILE *File_Open(const char *path, const char *mode)
+{
+    s_pFile = ManaFOpen(path, mode);
+    if (s_pFile == NULL && g_nInstallType != 0) {
+        strcpy(s_szCdPath, g_szCdDrive);
+        strcat(s_szCdPath, path);
+        for (;;) {
+            g_CdPlayer.Stop(1);
+            s_pFile = ManaFOpen(s_szCdPath, mode);
+            if (s_pFile != NULL)
+                break;
+            s_szCaption[0] = 0;
+            s_szText[0] = 0;
+            strcpy(s_szCaption, Text_Get(9, g_szCommonDialogText));
+            strcpy(s_szText, Text_Get(10, g_szCommonDialogText));
+            Cursor_Show(0x16);
+            ShowCursor(TRUE);
+            int answer = MessageBoxA(g_hMainWnd, s_szText, s_szCaption,
+                                     MB_RETRYCANCEL | MB_ICONEXCLAMATION | MB_TASKMODAL | MB_SETFOREGROUND);
+            ShowCursor(FALSE);
+            Cursor_Show(0x10);
+            if (answer != IDRETRY || s_pFile != NULL)
+                break;
+        }
+    }
+    return s_pFile;
+}
+
 // Chaos.exe 0x00498120 (__fastcall)
 void GameFile::Close()
 {

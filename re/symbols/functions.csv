@@ -1151,7 +1151,7 @@ address,name,module,status,notes
 0x00497A50,,?effects..Flatwin,unknown,gap
 0x00497A70,,?effects..Flatwin,unknown,gap
 0x00497B40,,?effects..Flatwin,unknown,gap
-0x00497CF0,,?effects..Flatwin,unknown,gap
+0x00497CF0,File_Open,File,reconstructed,manual: retro68/Chaos/File.cpp
 0x00497E70,,?effects..Flatwin,unknown,gap
 0x00497F30,GameFile_Open,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x00498120,GameFile_Close,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
@@ -2761,18 +2761,18 @@ address,name,module,status,notes
 0x005637D0,,?speechctrl..end,unknown,gap
 0x00563F10,,?speechctrl..end,unknown,gap
 0x00563FE0,,?speechctrl..end,unknown,gap
-0x00564110,,?speechctrl..end,unknown,gap
-0x00564360,,?speechctrl..end,unknown,gap
-0x005643E0,,?speechctrl..end,unknown,gap
+0x00564110,Sprite_Load,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp (module inferred); effect palettes 0x005643E0 open
+0x00564360,Sprite_ConvertTo555,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
+0x005643E0,Sprite_BuildEffects,Sprite,named,manual: effect palettes from cfg\tables.cfg; stub
 0x005647F0,,?speechctrl..end,unknown,gap
 0x00564920,,?speechctrl..end,unknown,gap
-0x00564970,,?speechctrl..end,unknown,gap
-0x00564990,,?speechctrl..end,unknown,gap
+0x00564970,Sprite_SetTarget,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
+0x00564990,Sprite_SetClip,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
 0x005649C0,,?speechctrl..end,unknown,gap
 0x00564A30,,?speechctrl..end,unknown,gap
-0x00564A80,,?speechctrl..end,unknown,gap
+0x00564A80,Sprite_Blit8,Sprite,named,manual: RLE 8-bit through a lighting table
 0x00564E30,,?speechctrl..end,unknown,gap
-0x00565050,,?speechctrl..end,unknown,gap
+0x00565050,Sprite_Draw,Sprite,named,manual: dispatcher (16-bit / 8-bit / attached frame)
 0x005651D0,,?speechctrl..end,unknown,gap
 0x00565630,,?speechctrl..end,unknown,gap
 0x00565B30,,?speechctrl..end,unknown,gap
@@ -2911,8 +2911,8 @@ address,name,module,status,notes
 0x0057810E,,?speechctrl..end,unknown,gap
 0x00578560,,?speechctrl..end,unknown,gap
 0x00578974,,?speechctrl..end,unknown,gap
-0x00578D88,,?speechctrl..end,unknown,gap
-0x00579156,,?speechctrl..end,unknown,gap
+0x00578D88,Sprite_Blit16_PPro,Sprite,verified,"manual: asm, Pentium Pro twin of 0x00579156 (same output, oracle)"
+0x00579156,Sprite_Blit16,Sprite,verified,manual: asm; retro68/Chaos/Sprite.cpp; tools/x86oracle/test_sprite_blit.py
 0x005795A0,,import-stub,library,region
 0x005795A6,,import-stub,library,region
 0x005795AC,,import-stub,library,region

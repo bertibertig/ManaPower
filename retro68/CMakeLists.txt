@@ -78,6 +78,7 @@ set(MANA_GAME_SOURCES
     Chaos/WaveFile.cpp
     Chaos/File.cpp
     Chaos/Strings.cpp
+    Chaos/Sprite.cpp
     Chaos/Random.cpp
     # Stand-ins for the modules not reconstructed yet.
     Chaos/Unported.cpp

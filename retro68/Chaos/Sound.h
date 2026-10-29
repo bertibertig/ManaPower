@@ -12,6 +12,8 @@
 // File.cpp: the game's stdio file wrapper (0x00497F30-0x00498720), also
 // used for the encrypted CFGs. Layout as in Chaos.exe.
 
+FILE *File_Open(const char *path, const char *mode); // 0x00497CF0
+
 class GameFile
 {
 public:

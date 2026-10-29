@@ -150,6 +150,8 @@ const char *Text_Get(int id, const char *file);          // 0x0056F170
 // Not reconstructed yet (Unported.cpp); each logs its first call.
 
 class GameFile;
+class Sprite;
+int Sprite_BuildEffects(Sprite *sprite, int unknown, int palettes); // 0x005643E0
 DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0
 void Cursor_Show(int mode);                              // 0x0049A1B0
 
