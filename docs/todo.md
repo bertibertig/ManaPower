@@ -108,9 +108,15 @@ Keep this current: tick items off when done, add what you discover.
       cfg\tables.cfg), interface/dialog init 0x004C61B0/0x004C8990/
       0x004CB890/0x004CEAC0 (~24 KB each, shared), 0x00493910 (26 KB),
       0x004F27D0 (8.5 KB data loader), 0x005376C0, cursor 0x00499950.
-      Order: SPR format + loader (re/formats/spr.md), SFT fonts
-      (0x0049C100), blitters, cursor, dialog framework, boot screen,
-      main menu
+      The menu is data-driven: Interface/MainScreen/screen (MainMenu).cfg
+      ([GLOBALS] BackgroundFile="Main Menu" -> 640x480/"Main Menu
+      640-480.JPG" via jpeg_read, [TEXTBUTTON_n] Font/Rect1/Rect2/Text =
+      STR id, [TEXT_1] version). Menu sprites (Buttons, border, CheckBox)
+      are 16-bit without palettes; cursors.spr has one palette.
+      Order: jpeg_read (platform: a JPEG decoder, IJG semantics to be
+      compared with winref pixels), SPR loader (re/formats/spr.md), SFT
+      fonts (0x0049C100), blitters, cursor, interface cfg + dialog
+      framework, boot screen, main menu
 - [ ] `jpeg_read` on IJG libjpeg
 - [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
 - [ ] HFS 31-character limit: map long game file names (sounds,
