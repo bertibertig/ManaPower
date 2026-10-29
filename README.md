@@ -21,7 +21,8 @@ cp local.env.example local.env          # fill in your paths
 git config core.hooksPath tools/hooks   # refuses commits of game data
 python3 -I tools/extract_cd.py /path/to/CD01.cue /path/to/extracted
 tools/ghidra_headless.sh import         # analysis database in re/ghidra/
-tools/winref.sh start                   # original under Wine (private display)
+tools/winref.sh start                   # original under Wine (private display, for tests)
+tools/play.sh                           # play the original fullscreen with sound
 ```
 
 ## Layout

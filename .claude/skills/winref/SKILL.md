@@ -70,6 +70,23 @@ tools/winref.sh stop
    after mounting).
 5. The game starts: CD check, intro (Escape skips), main menu after ~35 s.
 
+## Playing in the foreground (only when the user asks)
+
+`tools/play.sh [low|stop]` (wraps `tools/winref.sh demo`): the game in
+gamescope fullscreen on `MANA_PLAY_OUTPUT` (moved there by
+`tools/kwin/move-to-output.js`, since gamescope opens where the mouse is),
+scaled with the aspect kept, sound on the default output, desktop
+resolution unchanged. Working combination (KDE Plasma 6.8 Wayland, NVIDIA,
+Wine 11.20): gamescope `--backend sdl --force-grab-cursor`, Wine OpenGL
+renderer, virtual desktop of the game size (Wine cannot change gamescope's
+Xwayland mode: "Action not supported"), DirectInput
+`MouseWarpOverride=force`. Failed: gamescope Wayland backend (no picture
+with OpenGL, stutter with GDI), Wine's Wayland driver (smooth, but no
+scaled fullscreen), Wine X11 on the desktop Xwayland (unscaled corner),
+GE-Proton 11-11 (its mcicda hangs on the CD). `start` resets these
+settings, so tests stay as before. Never use the demo for tests or
+comparisons: they run invisibly.
+
 ## Status (2026-10-29)
 
 Working: CD check, Redbook music (digital, into `winref_null`), intro FMV,

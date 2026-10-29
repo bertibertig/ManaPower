@@ -22,6 +22,14 @@ set -euo pipefail
 #   tools/winref.sh key KEY...        xdotool key names (Escape, Return, F1, ctrl+s)
 #   tools/winref.sh type TEXT         type text
 #   tools/winref.sh view              live read-only window for watching
+#   tools/winref.sh demo              play it in the foreground: gamescope
+#                                     fullscreen on the desktop, with sound
+#                                     (WINREF_DEMO_SIZE=1920x1080, default
+#                                     game mode 800x600, WINREF_DEMO_FILTER=
+#                                     linear|nearest|pixel, WINREF_DEMO_OUTPUT=
+#                                     connector like DP-2 (moved there by a
+#                                     KWin script), WINREF_DEMO_FLAGS=extra
+#                                     gamescope options)
 #   tools/winref.sh status|stop|reset
 #
 # Variables: WINREF_DIR (default $EMU_WORK_DIR/mana-winref), WINREF_DISPLAY
@@ -218,13 +226,113 @@ cmd_start() {
     setup_cd
     set_audio
     setup_dshow
+    set_virtual_desktop ""
+    set_renderer "${WINREF_RENDERER:-}"
+    set_mouse_warp ""
     [[ "$CD_MODE" == cdemu ]] && wait_cd_ready
-    if pgrep -f '[Cc]haos\.exe' -U "$UID" >/dev/null; then
+    if pgrep -x Chaos.exe -U "$UID" >/dev/null; then
         echo "winref: Chaos.exe already running on $DISP"; return 0
     fi
     (cd "$GAME" && DISPLAY="$DISP" setsid wine Chaos.exe >"$WORK/wine.log" 2>&1 &)
     echo "winref: started on $DISP ($RES, CD mode $CD_MODE, log $WORK/wine.log)."
     echo "        Use 'shot' to see the screen, 'view' to watch live."
+}
+
+set_virtual_desktop() {
+    # $1 = WxH: every Wine program of the prefix runs in a virtual desktop
+    # of that size; empty = off (the default for the Xvfb runs).
+    {
+        printf 'REGEDIT4\n\n[HKEY_CURRENT_USER\\Software\\Wine\\Explorer]\n'
+        if [[ -n "$1" ]]; then
+            printf '"Desktop"="Default"\n\n[HKEY_CURRENT_USER\\Software\\Wine\\Explorer\\Desktops]\n"Default"="%s"\n' "$1"
+        else
+            printf '"Desktop"=-\n'
+        fi
+    } >"$WORK/desktop.reg"
+    DISPLAY="$DISP" wine regedit /S "$WORK/desktop.reg" >/dev/null 2>&1 || true
+}
+
+set_renderer() {
+    # $1 = gdi or empty (Wine's default, OpenGL). Under gamescope Wine's GL
+    # falls back to Mesa software rendering on this NVIDIA machine and the
+    # game stutters; the GDI renderer handles 2D DirectDraw on the CPU.
+    {
+        printf 'REGEDIT4\n\n[HKEY_CURRENT_USER\\Software\\Wine\\Direct3D]\n'
+        if [[ -n "$1" ]]; then printf '"renderer"="%s"\n' "$1"; else printf '"renderer"=-\n'; fi
+    } >"$WORK/renderer.reg"
+    DISPLAY="$DISP" wine regedit /S "$WORK/renderer.reg" >/dev/null 2>&1 || true
+}
+
+set_mouse_warp() {
+    # $1 = enable|disable|force or empty (Wine default). The game reads the
+    # mouse through DirectInput; Wine re-centres the X pointer for that,
+    # which stutters in gamescope's nested Xwayland.
+    {
+        printf 'REGEDIT4\n\n[HKEY_CURRENT_USER\\Software\\Wine\\DirectInput]\n'
+        if [[ -n "$1" ]]; then printf '"MouseWarpOverride"="%s"\n' "$1"; else printf '"MouseWarpOverride"=-\n'; fi
+    } >"$WORK/mousewarp.reg"
+    DISPLAY="$DISP" wine regedit /S "$WORK/mousewarp.reg" >/dev/null 2>&1 || true
+}
+
+move_window_to_output() {
+    # $1 = resource class (part), $2 = output name (DP-2). KDE Plasma 6 only.
+    command -v qdbus6 >/dev/null || { echo "winref: no qdbus6, window stays where it opened"; return 0; }
+    local js="$WORK/move-to-output.js" id
+    sed -e "s/\"OUTPUT\"/\"$2\"/" -e "s/\"CLASS\"/\"$1\"/" \
+        "$ROOT_DIR/tools/kwin/move-to-output.js" >"$js"
+    sleep "${WINREF_DEMO_MOVE_DELAY:-5}"
+    id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" mana-move) || return 0
+    qdbus6 org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null
+    sleep 1
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript mana-move >/dev/null
+}
+
+cmd_demo() {
+    # Foreground showcase on the user's desktop (only when asked for): the
+    # game in gamescope, a fullscreen window that gives the game its own
+    # WxH X screen and scales it with the aspect kept ("fit") onto the
+    # monitor. The desktop resolution never changes. Sound on the default
+    # output. Setup (CD, DirectShow, CD probe) still uses the private Xvfb.
+    # Wine cannot change the display mode of gamescope's Xwayland
+    # (ChangeDisplaySettings returns -2, the game says "Action not
+    # supported"), so the game runs in a Wine virtual desktop of its own
+    # size (set_virtual_desktop, registry; 'start' turns it off again),
+    # where Wine emulates the DirectDraw mode switch.
+    export WINREF_AUDIO=1
+    command -v gamescope >/dev/null || die "gamescope not installed"
+    [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || die "no desktop session"
+    mkdir -p "$WORK" "$OUT_DIR"
+    pgrep -x Chaos.exe -U "$UID" >/dev/null && die "Chaos.exe is already running ('stop' first)"
+    start_x
+    setup_game
+    setup_prefix
+    # One wineserver for setup, probe and game: a restarted server (and its
+    # mountmgr) serves a stale CD TOC again and the CD check fails.
+    DISPLAY="$DISP" wineserver -p
+    setup_cd
+    set_audio
+    setup_dshow
+    set_virtual_desktop "$RES"
+    # Tested 2026-10-29 on KDE Plasma 6.8 Wayland, NVIDIA: gamescope's SDL
+    # backend + Wine's OpenGL renderer shows intro and menu smoothly (the
+    # Wayland backend shows nothing with OpenGL and stutters with GDI);
+    # forced DirectInput mouse warp keeps the game's cursor clickable.
+    set_renderer "${WINREF_DEMO_RENDERER:-gl}"
+    set_mouse_warp "${WINREF_DEMO_MOUSEWARP:-force}"
+    [[ "$CD_MODE" == cdemu ]] && wait_cd_ready
+    local size="${WINREF_DEMO_SIZE:-1920x1080}" filter="${WINREF_DEMO_FILTER:-linear}"
+    local want="${WINREF_DEMO_OUTPUT:-}" flags=()
+    # --force-grab-cursor: relative mouse, hides the desktop pointer over
+    # the game's own cursor.
+    read -r -a flags <<<"${WINREF_DEMO_FLAGS:---backend sdl --force-grab-cursor}"
+    (cd "$GAME" && setsid gamescope -w "${RES%x*}" -h "${RES#*x}" \
+        -W "${size%x*}" -H "${size#*x}" -f -S fit -F "$filter" "${flags[@]}" \
+        -- wine Chaos.exe >"$WORK/demo.log" 2>&1 &)
+    # gamescope opens where the mouse is and ignores --display-index under
+    # KWin; a KWin script moves it to the wanted output.
+    [[ -n "$want" ]] && move_window_to_output gamescope "$want"
+    echo "winref: demo started in gamescope (game $RES -> $size, filter $filter, log $WORK/demo.log)"
+    echo "        Quit in the game, or: tools/winref.sh stop"
 }
 
 cmd_shot() {
@@ -245,6 +353,7 @@ cmd_view() {
 
 cmd_stop() {
     pkill -f "^ffplay .*-i $DISP\$" 2>/dev/null || true
+    pkill -f "^gamescope .*-- wine Chaos.exe" 2>/dev/null || true
     WINEPREFIX="$PREFIX" wineserver -k 2>/dev/null || true
     local p; p=$(xvfb_pid)
     [[ -n "$p" ]] && kill "$p" 2>/dev/null || true
@@ -261,6 +370,7 @@ cmd_stop() {
 
 case "${1:-}" in
     start) cmd_start ;;
+    demo) RES="${WINREF_RES:-800x600}"; cmd_demo ;;
     shot) shift; cmd_shot "$@" ;;
     click) running || die "not running"
            xd mousemove --sync "$2" "$3" click "${4:-1}" ;;
@@ -268,8 +378,8 @@ case "${1:-}" in
     key) running || die "not running"; shift; xd key --delay 80 "$@" ;;
     type) running || die "not running"; shift; xd type --delay 60 -- "$*" ;;
     view) cmd_view ;;
-    status) if running; then echo "Xvfb $DISP up"; pgrep -af '[Cc]haos\.exe' || echo "Chaos.exe not running"; else echo "stopped"; fi ;;
+    status) if running; then echo "Xvfb $DISP up"; pgrep -ax Chaos.exe || echo "Chaos.exe not running"; else echo "stopped"; fi ;;
     stop) cmd_stop ;;
     reset) cmd_stop; rm -rf "$GAME"; echo "winref: game copy removed (prefix kept)" ;;
-    *) sed -n '4,29p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '4,35p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
