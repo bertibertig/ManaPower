@@ -364,6 +364,11 @@ public:
         while ((long)(GetTickCount() - due) < 0)
             FeedAudio();
         FeedAudio();
+        // A frame that starts more than one period late is decoded (the
+        // stream needs it) but not converted, so the picture catches up;
+        // when decoding alone is too slow, every 200 ms one is shown anyway.
+        bool late = m_bHaveFrame && (long)(GetTickCount() - due) > (long)(m_Avi.microsecondsPerFrame / 1000) &&
+                    GetTickCount() - m_nLastShown < 200;
         const AviChunk &chunk = m_Avi.videoChunks[m_nNextFrame++];
         if (chunk.size == 0 || !ReadChunk(chunk))
             return S_OK;
@@ -371,10 +376,7 @@ public:
         int pitches[3], width, height;
         if (indeo4_decode(m_pDecoder, m_pChunk, (int)chunk.size, planes, pitches, &width, &height) <= 0)
             return S_OK;
-        // A frame more than one period late is decoded (the stream needs it)
-        // but not converted.
-        if (m_bHaveFrame &&
-            (long)(GetTickCount() - due) > (long)(m_Avi.microsecondsPerFrame / 1000))
+        if (late)
             return S_OK;
         DDSURFACEDESC desc;
         memset(&desc, 0, sizeof(desc));
@@ -389,6 +391,7 @@ public:
         surface->Unlock(desc.lpSurface);
         m_bHaveFrame = true;
         m_nShown++;
+        m_nLastShown = GetTickCount();
         return S_OK;
     }
 
@@ -401,7 +404,7 @@ public:
     long m_nChunkSize;
     int m_nNextFrame, m_nNextAudio, m_nShown;
     bool m_bAudio, m_bHaveFrame;
-    DWORD m_nStartTick;
+    DWORD m_nStartTick, m_nLastShown;
 };
 
 HRESULT VideoStream::GetMultiMediaStream(IMultiMediaStream **stream)

@@ -9,6 +9,7 @@
 
 #include "Chaos.h"
 #include "DDraw.h"
+#include "Sound.h"
 #include "mana_platform.h"
 
 #define UNPORTED(address, name)                                          \
@@ -27,16 +28,6 @@ void *Mem_SetErrorHandler(void *handler)
     return NULL;
 }
 
-// The string table (common dialog texts); the texts appear only in error
-// message boxes so far.
-const char *Text_Get(int id)
-{
-    static char text[32];
-
-    UNPORTED("0x0056F170", "Text_Get");
-    sprintf(text, "STR_%d", id);
-    return text;
-}
 
 // The Mac starts the game without arguments; the original only sets
 // defaults (0x004BE300, the start time) before parsing them.
@@ -60,38 +51,11 @@ void Unknown_004B0A70()
 {
 }
 
-int Sound_Init(HWND, HINSTANCE, const char *)
-{
-    UNPORTED("0x00555F20", "Sound_Init (DirectSound)");
-    return 0;
-}
 
-int Sound_Start(int)
-{
-    UNPORTED("0x00556750", "Sound_Start");
-    return 0;
-}
 
-const char *Sound_ErrorString()
-{
-    return "DirectSound is not ported yet";
-}
 
-void Sound_SetVolume(int)
-{
-    UNPORTED("0x00557730", "Sound_SetVolume");
-}
 
-void Sound_StartMixer()
-{
-    UNPORTED("0x00557C80", "Sound_StartMixer");
-}
 
-int Sound_Shutdown()
-{
-    UNPORTED("0x00556590", "Sound_Shutdown");
-    return 0;
-}
 
 // The platform layer provides DirectX 6 (0x600) and Windows 9x.
 void DirectX_GetVersion(DWORD *version, DWORD *platform)
@@ -166,6 +130,17 @@ void Surfaces_RedrawAll()
     UNPORTED("0x00499930", "Surfaces_RedrawAll");
 }
 
+DWORD CfgFile_DecryptedSize(GameFile *)
+{
+    UNPORTED("0x004981A0", "CfgFile_DecryptedSize");
+    return 0;
+}
+
+void Cursor_Show(int)
+{
+    UNPORTED("0x0049A1B0", "Cursor_Show");
+}
+
 void Main_ConfigError(const char *file)
 {
     UNPORTED("0x00495700", "Main_ConfigError");
@@ -222,7 +197,9 @@ void CfgFile_DeleteDecrypted()
 // menu music as the menu does (music.cfg [GENERAL] mainTrack as a looping
 // playlist) and, to check the DirectDraw path until real screens exist,
 // draws a test picture (colour bars and a moving block, not from the
-// game) into the back buffer and copies it to the primary surface.
+// game) into the back buffer and copies it to the primary surface, and
+// plays "Interface start-enter" (sound 804, 3.3 s) every 5 seconds to check the
+// sound manager.
 class FirstScreenStandIn : public Screen
 {
 public:
@@ -243,6 +220,7 @@ public:
         ManaLog("first screen stand-in: mainTrack %d, Play -> %d (%s)", track, (int)error,
                 error ? CdPlayer::ErrorString(error) : "ok");
         m_nFrame = 0;
+        m_nLastSound = GetTickCount();
     }
 
     virtual void Update()
@@ -261,10 +239,16 @@ public:
         RECT block = {x, height * 5 / 6 - 16, x + 32, height * 5 / 6 + 16};
         g_BackSurface.FillRect(&block, 0xFFFF);
         g_BackSurface.BltTo(&g_PrimarySurface, 0, 0);
+        if (GetTickCount() - m_nLastSound >= 5000) {
+            m_nLastSound = GetTickCount();
+            int result = g_SoundManager.Play(804, 0, 0, NULL, 0, -1, -1);
+            ManaLog("first screen stand-in: sound 804 -> %d", result);
+        }
         m_nFrame++;
     }
 
     int m_nFrame;
+    DWORD m_nLastSound;
 };
 
 static FirstScreenStandIn s_FirstScreen;

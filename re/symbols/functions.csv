@@ -1081,7 +1081,7 @@ address,name,module,status,notes
 0x00492190,,?effects..Flatwin,unknown,gap
 0x00492AD0,,?effects..Flatwin,unknown,gap
 0x00492B00,,?effects..Flatwin,unknown,gap
-0x00493430,,?effects..Flatwin,unknown,gap
+0x00493430,SoundNode_IsPlaying,Sound,reconstructed,manual: inlined as BufferPlaying in retro68/Chaos/Sound.cpp
 0x004934B0,,?effects..Flatwin,unknown,gap
 0x00493550,,?effects..Flatwin,unknown,gap
 0x00493720,,?effects..Flatwin,unknown,gap
@@ -1153,14 +1153,14 @@ address,name,module,status,notes
 0x00497B40,,?effects..Flatwin,unknown,gap
 0x00497CF0,,?effects..Flatwin,unknown,gap
 0x00497E70,,?effects..Flatwin,unknown,gap
-0x00497F30,CfgFile_Open,?CfgFile,named,manual: fopen with CD fallback and retry box; stub
-0x00498120,CfgFile_Close,?CfgFile,named,manual
+0x00497F30,GameFile_Open,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
+0x00498120,GameFile_Close,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x00498140,,?effects..Flatwin,unknown,gap
-0x00498160,,?effects..Flatwin,unknown,gap
+0x00498160,GameFile_Size,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x004981A0,CfgFile_DecryptedSize,?CfgFile,named,manual: checksum over 0x14-byte header; stub
 0x00498260,,?effects..Flatwin,unknown,gap
-0x004982C0,,?effects..Flatwin,unknown,gap
-0x004982F0,CfgFile_Write,?CfgFile,named,manual
+0x004982C0,GameFile_Read,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
+0x004982F0,GameFile_Write,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x00498320,,?effects..Flatwin,unknown,gap
 0x00498380,CfgFile_ReadDecrypted,?CfgFile,named,manual: decoder 0x00498410; stub
 0x00498410,,?effects..Flatwin,unknown,gap
@@ -1917,8 +1917,8 @@ address,name,module,status,notes
 0x004ED040,,?Map..Mapelem,unknown,gap
 0x004ED370,,?Map..Mapelem,unknown,gap
 0x004EEF70,,?Map..Mapelem,unknown,gap
-0x004EF3E0,,?Map..Mapelem,unknown,gap
-0x004EF4A0,,?Map..Mapelem,unknown,gap
+0x004EF3E0,SoundNode_SetVolume,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (lies in another module; belongs to the sound code)
+0x004EF4A0,SoundNode_Stop,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (lies in another module; belongs to the sound code)
 0x004EF5D0,,?Map..Mapelem,unknown,gap
 0x004EF6F0,,?Map..Mapelem,unknown,gap
 0x004EF820,,?Map..Mapelem,unknown,gap
@@ -2655,21 +2655,21 @@ address,name,module,status,notes
 0x00555D40,,?script..speechctrl,unknown,gap
 0x00555E10,,?script..speechctrl,unknown,gap
 0x00555EC0,,?script..speechctrl,unknown,gap
-0x00555F20,Sound_Init,?script..speechctrl,named,manual: DirectSound
-0x00556590,,?script..speechctrl,unknown,gap
-0x00556750,,?script..speechctrl,unknown,gap
-0x00556CC0,,?script..speechctrl,unknown,gap
-0x00556DC0,,?script..speechctrl,unknown,gap
-0x005571C0,,?script..speechctrl,unknown,gap
+0x00555F20,SoundManager_Init,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00556590,SoundManager_Shutdown,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00556750,SoundManager_Start,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00556CC0,SoundManager_ErrorString,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00556DC0,SoundManager_Play,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005571C0,SoundManager_LoadSound,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
 0x00557630,,?script..speechctrl,unknown,gap
 0x00557710,,?script..speechctrl,unknown,gap
-0x00557730,,?script..speechctrl,unknown,gap
-0x00557750,,?script..speechctrl,unknown,gap
-0x00557890,,?script..speechctrl,unknown,gap
-0x005579B0,,?script..speechctrl,unknown,gap
-0x00557A10,,?script..speechctrl,unknown,gap
+0x00557730,SoundManager_SetVolume,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00557750,SoundManager_CreatePrimary,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00557890,RandomSet_Parse,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005579B0,SoundNode_Free,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00557A10,SoundNode_Load,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
 0x00557C40,,?script..speechctrl,unknown,gap
-0x00557C80,,?script..speechctrl,unknown,gap
+0x00557C80,SoundTuning_Load,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
 0x00557D00,,?script..speechctrl,unknown,gap
 0x00557D40,,?script..speechctrl,unknown,gap
 0x00557DD0,,?script..speechctrl,unknown,gap
@@ -2685,17 +2685,17 @@ address,name,module,status,notes
 0x00558C80,,?script..speechctrl,unknown,gap
 0x00558DD0,,?script..speechctrl,unknown,gap
 0x005591A0,,?script..speechctrl,unknown,gap
-0x005591C0,,?script..speechctrl,unknown,gap
-0x005592C0,,?script..speechctrl,unknown,gap
-0x005593F0,,?script..speechctrl,unknown,gap
-0x005594E0,,?script..speechctrl,unknown,gap
-0x00559540,,?script..speechctrl,unknown,gap
+0x005591C0,VoiceList_Init,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005592C0,VoiceList_Find,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005593F0,VoiceList_Steal,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005594E0,VoiceList_Release,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00559540,VoiceList_Reprioritize,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
 0x00559680,,?script..speechctrl,unknown,gap
 0x00559800,,?script..speechctrl,unknown,gap
 0x00559820,,?script..speechctrl,unknown,gap
-0x00559850,,?script..speechctrl,unknown,gap
-0x00559880,,?script..speechctrl,unknown,gap
-0x005599B0,,?script..speechctrl,unknown,gap
+0x00559850,SoundNode_Reset,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x00559880,SoundNode_Duplicate,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
+0x005599B0,SoundNode_SetPan,Sound,reconstructed,manual: retro68/Chaos/Sound.cpp (module inferred)
 0x00559A40,,?script..speechctrl,unknown,gap
 0x00559A80,,?script..speechctrl,unknown,gap
 0x00559AE0,,?script..speechctrl,unknown,gap
@@ -2812,7 +2812,7 @@ address,name,module,status,notes
 0x0056ECE0,,?speechctrl..end,unknown,gap
 0x0056F090,,?speechctrl..end,unknown,gap
 0x0056F140,,?speechctrl..end,unknown,gap
-0x0056F170,Text_Get,?speechctrl..end,named,manual: string table lookup by id; stub
+0x0056F170,Text_Get,Strings,reconstructed,manual: retro68/Chaos/Strings.cpp; [STRINGS] STR_%02d of a language file
 0x0056F310,DDraw_InitFullscreen,DDraw,reconstructed,manual: retro68/Chaos/DDraw.cpp (module inferred)
 0x0056F3F0,DDraw_InitWindowed,DDraw,reconstructed,manual: retro68/Chaos/DDraw.cpp
 0x0056F650,DDraw_Release,DDraw,reconstructed,manual: retro68/Chaos/DDraw.cpp
@@ -2856,14 +2856,14 @@ address,name,module,status,notes
 0x005725E0,,?speechctrl..end,unknown,gap
 0x00572620,,?speechctrl..end,unknown,gap
 0x00572750,,?speechctrl..end,unknown,gap
-0x005727A0,,?speechctrl..end,unknown,gap
+0x005727A0,WaveFile_Construct,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
 0x005727C0,,?speechctrl..end,unknown,gap
-0x00572850,,?speechctrl..end,unknown,gap
-0x005728D0,,?speechctrl..end,unknown,gap
-0x00572AB0,,?speechctrl..end,unknown,gap
-0x00572B50,,?speechctrl..end,unknown,gap
-0x00572C70,,?speechctrl..end,unknown,gap
-0x00572CE0,,?speechctrl..end,unknown,gap
+0x00572850,WaveFile_Destruct,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
+0x005728D0,WaveFile_Open,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
+0x00572AB0,WaveFile_GetFormat,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
+0x00572B50,WaveFile_GetDurationMs,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
+0x00572C70,WaveFile_GetDataSize,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
+0x00572CE0,WaveFile_ReadData,WaveFile,reconstructed,manual: retro68/Chaos/WaveFile.cpp (module inferred)
 0x00572D90,,?speechctrl..end,unknown,gap
 0x00572E30,,?speechctrl..end,unknown,gap
 0x00572F20,,?speechctrl..end,unknown,gap

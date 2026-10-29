@@ -46,6 +46,10 @@ set(MANA_GAME_SOURCES
     Chaos/Screen.cpp
     Chaos/DDraw.cpp
     Chaos/Movie.cpp
+    Chaos/Sound.cpp
+    Chaos/WaveFile.cpp
+    Chaos/File.cpp
+    Chaos/Strings.cpp
     Chaos/Random.cpp
     # Stand-ins for the modules not reconstructed yet.
     Chaos/Unported.cpp

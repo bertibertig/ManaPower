@@ -9,6 +9,7 @@
 
 #include "Chaos.h"
 #include "DDraw.h"
+#include "Sound.h"
 #include "mana_platform.h"
 
 HINSTANCE g_hInstance;          // 0x006A8810
@@ -182,8 +183,8 @@ static int TextMessageBox(int captionId, int textId, UINT type)
     char *text = new char[0x100];
     caption[0] = 0;
     text[0] = 0;
-    strcpy(caption, Text_Get(captionId));
-    strcpy(text, Text_Get(textId));
+    strcpy(caption, Text_Get(captionId, g_szCommonDialogText));
+    strcpy(text, Text_Get(textId, g_szCommonDialogText));
     ShowCursor(TRUE);
     int answer = MessageBoxA(NULL, text, caption, type);
     ShowCursor(FALSE);
@@ -196,7 +197,7 @@ static void ErrorMessageBox(int captionId, const char *text)
 {
     char *caption = new char[0x100];
     caption[0] = 0;
-    strcpy(caption, Text_Get(captionId));
+    strcpy(caption, Text_Get(captionId, g_szCommonDialogText));
     MessageBoxA(NULL, text, caption, MB_ICONEXCLAMATION | MB_TOPMOST);
     delete[] caption;
 }
@@ -211,8 +212,9 @@ static void Main_Shutdown()
     }
     if (g_Prefs.m_bCDMusicEnabled)
         g_CdPlayer.Close();
-    if (g_Prefs.m_bSoundEnabled && Sound_Shutdown() < 0) {
-        ErrorMessageBox(0x17, Sound_ErrorString());
+    int result;
+    if (g_Prefs.m_bSoundEnabled && (result = g_SoundManager.Shutdown()) < 0) {
+        ErrorMessageBox(0x17, SoundManager::ErrorString(result));
         DestroyWindow(g_hMainWnd);
     }
     Video_Shutdown();
@@ -295,8 +297,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     char *text = new char[0x100];
     caption[0] = 0;
     text[0] = 0;
-    strcpy(caption, Text_Get(0x19));
-    strcpy(text, Text_Get(0x1A));
+    strcpy(caption, Text_Get(0x19, g_szCommonDialogText));
+    strcpy(text, Text_Get(0x1A, g_szCommonDialogText));
     int answer = 0;
     char passed = g_CdPlayer.CheckDisc(g_szCdDrive, g_hMainWnd);
     while (!passed) {
@@ -316,15 +318,16 @@ checked:
     ManaLog("WinMain: CD check %s", g_bNoCd ? "ignored" : "passed");
 
     if (g_Prefs.m_bSoundEnabled) {
-        if (Sound_Init(g_hMainWnd, g_hInstance, "Sounds") < 0) {
-            ErrorMessageBox(0x17, Sound_ErrorString());
+        int result = g_SoundManager.Init(g_hMainWnd, g_hInstance, "Sounds");
+        if (result < 0) {
+            ErrorMessageBox(0x17, SoundManager::ErrorString(result));
             g_Prefs.m_bSoundEnabled = 0;
-        } else if (Sound_Start(1) < 0) {
-            ErrorMessageBox(0x17, Sound_ErrorString());
+        } else if ((result = g_SoundManager.Start(1)) < 0) {
+            ErrorMessageBox(0x17, SoundManager::ErrorString(result));
             g_Prefs.m_bSoundEnabled = 0;
         } else {
-            Sound_SetVolume(g_Prefs.m_nSFXVolume);
-            Sound_StartMixer();
+            g_SoundManager.SetVolume(g_Prefs.m_nSFXVolume);
+            g_SoundTuning.Load();
         }
     }
     g_bCdPlayerWasRunning = FindWindowA("SJE_CdPlayerClass", NULL) != NULL;

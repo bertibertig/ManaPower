@@ -108,10 +108,10 @@ const char *CdPlayer::ErrorString(MCIERROR error)
 
     switch ((int)error) {
     case 0x123:
-        strcpy(buffer, Text_Get(0x1B));
+        strcpy(buffer, Text_Get(0x1B, g_szCommonDialogText));
         return buffer;
     case 0:
-        return "False error condition, check code.";
+        return "False error condition: check code !";
     case -8:
         return "Error trying to play the CD.";
     case -7:
@@ -130,7 +130,7 @@ const char *CdPlayer::ErrorString(MCIERROR error)
         return "No window handle supplied.";
     }
     found = mciGetErrorStringA(error, buffer, sizeof(buffer));
-    return found ? buffer : "Undefined Error.";
+    return found ? buffer : "Undefined Error !";
 }
 
 // Chaos.exe 0x0047B610

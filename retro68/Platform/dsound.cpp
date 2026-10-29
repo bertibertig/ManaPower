@@ -344,8 +344,10 @@ HRESULT SoundBuffer::Play(DWORD, DWORD, DWORD flags)
         return DS_OK;
     m_bLooping = (flags & DSBPLAY_LOOPING) != 0;
     Service();
-    if (m_bPlaying)
+    if (m_bPlaying) {
+        ManaLog("dsound: Play while still playing");
         return DS_OK;
+    }
 #ifdef macintosh
     m_pChannel = TakeChannel(this);
     if (m_pChannel == NULL)
@@ -448,6 +450,8 @@ public:
             memset(data->windows, 0x80, data->bytes);
             memset(data->native, 0x80, data->bytes);
         }
+        ManaLog("dsound: buffer %lu bytes, %u Hz %u bit %u ch", (unsigned long)data->bytes,
+                (unsigned)format->nSamplesPerSec, (unsigned)format->wBitsPerSample, (unsigned)format->nChannels);
         WAVEFORMATEX copy = *format;
         copy.nBlockAlign = (WORD)(copy.nChannels * copy.wBitsPerSample / 8);
         *buffer = new SoundBuffer(data, copy, desc->dwFlags);

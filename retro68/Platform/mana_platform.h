@@ -62,6 +62,9 @@ void ManaQsort(void *base, size_t count, size_t width,
 
 /* fopen with a Windows path, mapped like CreateFileA. */
 FILE *ManaFOpen(const char *windowsPath, const char *mode);
+/* Size of the file at a Windows path, -1 when it does not exist (the
+   game's _access/_stat checks). */
+long ManaFileSize(const char *windowsPath);
 
 /* Shell (sdl.c / host.c). */
 int ManaPlatformInitialize(void);

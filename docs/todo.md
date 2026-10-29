@@ -78,20 +78,21 @@ Keep this current: tick items off when done, add what you discover.
       screens draw
 - [x] FMV: AMStream + AVI + FFmpeg Indeo 4 + movie PCM; Movie_Play
       reconstructed; intro plays on host and QEMU
-- [ ] FMV on the PowerBook: frame rate (late frames are not converted),
-      audio sync, YUV conversion cost (Phase 6 decision: keep native
-      decoding or transcode)
+- [ ] FMV on the PowerBook: frame rate, audio sync, decode and YUV cost
+      (Phase 6 decision: keep native decoding or transcode). QEMU
+      2026-10-29: Indeo 4 decode alone ~70 ms/frame (16 fps needs 62.5),
+      461 of 1795 frames shown, video 15 s behind the audio at the end;
+      if the G3 is too slow too: skip to key frames or transcode
 - [ ] DirectInput (keyboard/mouse) — the window procedure ignores mouse
       messages, input comes from DirectInput
-- [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels.
-      Analysed 2026-10-29: the sound module (0x00555060-0x00558DD0, ~45
-      functions) reads a sound index from the Sounds folder (sections
-      incl. [Randomised], [Optimisation] MaxSimultaneousSounds, [Tuning]
-      distances), loads WAVs with mmio, creates a primary buffer (looping
-      Play) and secondary buffers per sample; DirectSound slots used:
-      DS SetCooperativeLevel(PRIORITY), DSB GetVolume/SetVolume/Play/Stop
-      (more in the play functions). Platform: IDirectSound/
-      IDirectSoundBuffer COM over Sound Manager channels, dB*100 volume.
+- [x] DirectSound platform (dsound.cpp, mmio.c) and the sound manager
+      core (Sound.cpp: init, level loading, cache, play, volume,
+      shutdown; WaveFile.cpp, File.cpp, Strings.cpp). Host and QEMU play
+      the stand-in's test sound
+- [ ] Sound manager rest: positional/game functions 0x00555060-
+      0x00555E10, 0x00557D00-0x00558DD0, 0x00559680-0x00559CD0 (with
+      their callers); remove the stand-in's test sound
+- [ ] Sound on the PowerBook: audible, channel count, latency
 - [ ] Main menu with title music: the first screen 0x006348F0 is a boot
       screen (vtable 0x005A5480; Enter 0x00540920 loads heading/body/
       tooltip/yellow fonts (.sft), Buttons/border sprites (.spr), the

@@ -141,21 +141,24 @@ void Screen_Push(Screen *screen);
 WPARAM Screen_RunMainLoop();
 
 // ---------------------------------------------------------------------------
+// Strings.cpp
+
+extern const char g_szCommonDialogText[];               // 0x005B764C
+const char *Text_Get(int id, const char *file);          // 0x0056F170
+
+// ---------------------------------------------------------------------------
 // Not reconstructed yet (Unported.cpp); each logs its first call.
 
+class GameFile;
+DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0
+void Cursor_Show(int mode);                              // 0x0049A1B0
+
 void *Mem_SetErrorHandler(void *handler);               // 0x00579AE0 (SmartHeap)
-const char *Text_Get(int id);                           // 0x0056F170
 void Main_ParseCommandLine();                            // 0x004D9310 (partly)
 void Cpu_Detect();                                       // 0x0047D270
 void DebugWindow_Create(int id, const RECT *rect, HWND parent, HINSTANCE instance,
                         int visible, const char *title);  // 0x0047E5E0 (empty in the release)
 void Unknown_004B0A70();                                 // 0x004B0A70 (empty in the release)
-int Sound_Init(HWND hWnd, HINSTANCE instance, const char *folder); // 0x00555F20
-int Sound_Start(int primary);                            // 0x00556750
-const char *Sound_ErrorString();                         // 0x00556CC0
-void Sound_SetVolume(int volume);                        // 0x00557730
-void Sound_StartMixer();                                 // 0x00557C80 (this 0x00634D18)
-int Sound_Shutdown();                                    // 0x00556590
 void DirectX_GetVersion(DWORD *version, DWORD *platform); // 0x004B20A0
 int AMStream_Check();                                    // 0x0047CD70
 int Video_Init();                                        // 0x005225B0 (this 0x006BB228)

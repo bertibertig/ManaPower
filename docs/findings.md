@@ -328,3 +328,25 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   start code"); the last picture stays, as with Intel's codec.
 - QEMU 9.2.2 plays intro0 full screen; speed and audio on the 604/G3 still
   to be measured (amstream logs frames read/shown).
+
+## 2026-10-29 — Sound manager
+
+- Object 0x0068CE40 (Sound.cpp): Sounds\Sounds.ini [Sounds] maps ids
+  (1-99999, keys of 1-6 digits) to WAV names in quotes; [Randomised] ids
+  pick one of a list ("12,13") with the R250 generator; "<level> Load
+  Permanent/Temporary" sections choose what a level keeps loaded
+  (Start(1) at boot); [Optimisation] MaxSimultaneousSounds (12) voices;
+  [Tuning] for positional sound (object 0x00634D18). A missing id plays
+  sound 0x19A.
+- Loaded sounds sit in a ring of 0x28-byte cache nodes, about 1 MB in
+  all: (1 MB - permanent bytes) / 46 KB nodes plus the permanent ones.
+  The node to reuse is the cheapest of position, volume and size; nodes
+  that play are skipped, a second play of a playing sound duplicates the
+  buffer (DuplicateSoundBuffer) into the node's duplicate chain.
+- Voices are a ring ordered by volume (the priority); a full ring steals
+  the quietest voice if the new sound is louder, else the sound is
+  dropped.
+- WAVs are read whole through the game's file wrapper (File.cpp, with
+  the CD fallback for standard installs) and parsed with mmio on memory.
+- Text_Get (0x0056F170) reads [STRINGS] STR_%02d from a language file
+  (32 callers use cfg\common dialog text.cfg).

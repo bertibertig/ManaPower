@@ -398,6 +398,20 @@ int ManaTranslatePath(LPCSTR windowsPath, char *output, size_t outputSize)
     return ParsePath(windowsPath, &path) && HostPath(&path, output, outputSize);
 }
 
+long ManaFileSize(const char *windowsPath)
+{
+    FILE *file = ManaFOpen(windowsPath, "rb");
+    long size;
+
+    if (file == NULL) {
+        return -1;
+    }
+    fseek(file, 0, SEEK_END);
+    size = ftell(file);
+    fclose(file);
+    return size;
+}
+
 FILE *ManaFOpen(const char *windowsPath, const char *mode)
 {
     char hostPath[MANA_HOST_PATH];
