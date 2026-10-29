@@ -41,6 +41,12 @@ The English exe gets its own hash and diff in Phase 9.
   `uv run --with unicorn==2.1.1 python tools/x86oracle/test_random.py` is
   the pattern for a reconstruction test.
 - `tools/match_track.py`: which Redbook track a recording is.
+- More oracle tests: `test_sprite_blit.py` (16-bit sprite blitter),
+  `test_font.py` (text drawing incl. glyph widths and blending). The
+  oracle runs with the x87 control word 0x27F (53-bit precision, as on
+  Windows); C++ `double` arithmetic in the original's order matches it.
+- `tools/wintest/jpegcheck.c`: runs the game's jpeg.dll under Wine as the
+  reference for `jpeg_read`.
 
 ## Ground truth that is tracked
 
