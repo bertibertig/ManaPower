@@ -97,3 +97,28 @@ section last.
   ok, root empty, LaunchAPPL port 1984 open.
 - REA `binary_overview` on the whole exe hit the client deadline; use
   per-function REA calls and Ghidra headless for whole-binary passes.
+
+## 2026-10-29 — First winref runs (Wine 11.20 + CDEmu)
+
+- Wine 11 asserts in `mmdevapi` (`!status`, mmdevapi_private.h:118) when
+  the audio driver is set to "" → winref now always uses winepulse and
+  routes to a private null sink `winref_null` unless `WINREF_AUDIO=1`.
+- `cdemu device-mapping` columns are DEV, SCSI CD-ROM (`/dev/srN`), SCSI
+  generic (`/dev/sgN`).
+- Wine's mountmgr deletes a hand-made `d:` link that sits next to a CD
+  device. Working setup: fresh `cdemu load`, `udisksctl mount` (udisks
+  needs a moment to see the medium; a stale CDEmu slot reports "no
+  medium"), then Wine assigns the letter itself (E: here) and
+  `CDROMDrive.cfg` is written with it. `dir E:\FMV` under Wine lists the
+  CD files.
+- CD check, observed with `WINEDEBUG=+mci,+mcicda,+file`: the game reads
+  `CDRomDrive.cfg`, opens MCI `cdaudio` with element `"<letter>:"`, sets
+  `MCI_FORMAT_TMSF`, asks `MCI_STATUS_LENGTH` and `MCI_STATUS_MODE`, then
+  closes. With the earlier (broken) D: mapping, mode was `0x20D`
+  (`MCI_MODE_OPEN`) and the dialog "Bitte legen Sie die CD ein …"
+  (Abbruch/Wiederholen/Ignorieren; otherwise network play only) appeared.
+- **Open:** with E: mounted correctly the same dialog still appears. Next:
+  re-trace with `+mci,+mcicda,+cdrom` on E: (mode/TOC values Wine returns
+  from the CDEmu device) and find the check in Ghidra (xrefs to
+  `mciSendCommandA` near the `CDRomDrive.cfg` string) to see which value
+  fails.

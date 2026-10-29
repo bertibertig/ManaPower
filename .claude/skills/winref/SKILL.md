@@ -29,7 +29,7 @@ description: Run the original Windows Chaos.exe (Mana - Der Weg der schwarzen Ma
   `$EMU_WORK_DIR/mana-winref/game`: symlinks plus real copies of `CFG/`
   (prefs), `AI/` (the learning AI writes `Experien.dat`), `Save/` and a
   `CDROMDrive.cfg` saying `D:`.
-- Drive `D:` = `MANA_CD_DIR` (files) with the CDEmu device behind it
+- CD (cdemu mode): fresh CDEmu load, `udisksctl mount`, Wine picks the letter (E:) and `CDROMDrive.cfg` gets it; dir mode: `D:` = `MANA_CD_DIR`
   (`dosdevices/d::`), type `cdrom` in the registry: `GetDriveTypeA` and MCI
   `cdaudio` behave as with the real CD.
 - Wine's builtin `ddraw`/`dsound`; sound is off unless `WINREF_AUDIO=1`

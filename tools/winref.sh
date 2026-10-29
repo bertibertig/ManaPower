@@ -26,7 +26,8 @@ set -euo pipefail
 #
 # Variables: WINREF_DIR (default $EMU_WORK_DIR/mana-winref), WINREF_DISPLAY
 # (default :78), WINREF_RES (default 640x480; 800x600 for the high-res
-# mode), WINREF_CD=cdemu|dir, WINREF_AUDIO=1 to keep Wine sound on.
+# mode), WINREF_CD=cdemu|dir, WINREF_AUDIO=1 to hear the game (default:
+# PulseAudio null sink winref_null, record its monitor to capture audio).
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 . "$ROOT_DIR/tools/local-env.sh"
@@ -65,7 +66,6 @@ setup_game() {
         [[ -e "$GAME/$n" ]] || cp -r "$GAME_SRC/$n" "$GAME/$n"
     done
     mkdir -p "$GAME/Save"
-    printf '[CDROM Drive Letter With Colon]\r\nCDROMDrive=D:\r\n' >"$GAME/CDROMDrive.cfg"
 }
 
 setup_prefix() {
@@ -76,48 +76,74 @@ setup_prefix() {
 }
 
 cdemu_device() {
-    # "0   /dev/sg4   /dev/sr1" -> /dev/sr1 for the device in slot 0.
-    cdemu device-mapping 2>/dev/null | awk '$1 == "0" { print $3 }'
+    # "0   /dev/sr1   /dev/sg5" (DEV, SCSI CD-ROM, SCSI generic) -> /dev/sr1.
+    cdemu device-mapping 2>/dev/null | awk '$1 == "0" { print $2 }'
 }
 
 setup_cd() {
-    [[ -d "$CD_DIR" ]] || die "missing $CD_DIR; run tools/extract_cd.py first"
-    local dev=""
+    # cdemu: fresh load (a stale slot reports "no medium"), mount through
+    # udisks like a real CD, and let Wine's mountmgr pick the drive letter;
+    # CDROMDrive.cfg gets that letter. A hand-made d: link next to a CD
+    # device is removed by mountmgr at startup. dir: D: = extracted files,
+    # type cdrom, no device (CD check of files only, no music).
+    local dev="" letter="" mnt="" l
     if [[ "$CD_MODE" == cdemu ]]; then
         [[ -n "$CD_IMAGE" ]] || die "set MANA_CD_IMAGE in local.env (or WINREF_CD=dir)"
         command -v cdemu >/dev/null || die "cdemu not installed (or WINREF_CD=dir)"
-        if ! cdemu status 2>/dev/null | awk '$1 == "0" { exit $2 != "True" }'; then
-            cdemu load 0 "$CD_IMAGE" >/dev/null || die "cdemu could not load $CD_IMAGE"
-        fi
         dev=$(cdemu_device)
         [[ -n "$dev" ]] || die "no device for CDEmu slot 0 (is vhba loaded?)"
-    fi
-    mkdir -p "$PREFIX/dosdevices"
-    ln -sfn "$CD_DIR" "$PREFIX/dosdevices/d:"
-    if [[ -n "$dev" ]]; then
-        ln -sfn "$dev" "$PREFIX/dosdevices/d::"
+        if ! findmnt -n "$dev" >/dev/null; then
+            cdemu unload 0 >/dev/null 2>&1 || true
+            for _ in $(seq 20); do
+                cdemu status 2>/dev/null | awk '$1 == "0" { exit $2 == "True" }' && break
+                sleep 0.5
+            done
+            cdemu load 0 "$CD_IMAGE" >/dev/null || die "cdemu could not load $CD_IMAGE"
+            # udisks probes the new medium a moment after the load.
+            for _ in $(seq 40); do
+                udisksctl mount -b "$dev" >/dev/null 2>&1 && break
+                sleep 0.5
+            done
+            findmnt -n "$dev" >/dev/null || die "udisksctl could not mount $dev"
+        fi
+        mnt=$(findmnt -n -o TARGET "$dev")
+        rm -f "$PREFIX/dosdevices/d:" "$PREFIX/dosdevices/d::"
+        DISPLAY="$DISP" wineboot -r >/dev/null 2>&1 || true
+        for l in "$PREFIX"/dosdevices/?:; do
+            [[ "$(readlink "$l")" == "$mnt" ]] && letter=$(basename "$l" | tr a-z A-Z)
+        done
+        [[ -n "$letter" ]] || die "Wine assigned no drive letter to $mnt"
     else
+        [[ -d "$CD_DIR" ]] || die "missing $CD_DIR; run tools/extract_cd.py first"
+        ln -sfn "$CD_DIR" "$PREFIX/dosdevices/d:"
         rm -f "$PREFIX/dosdevices/d::"
+        printf 'REGEDIT4\n\n[HKEY_LOCAL_MACHINE\\Software\\Wine\\Drives]\n"d:"="cdrom"\n' >"$WORK/drives.reg"
+        DISPLAY="$DISP" wine regedit /S "$WORK/drives.reg" >/dev/null 2>&1 || true
+        letter=D:
     fi
-    cat >"$WORK/drives.reg" <<EOF
-REGEDIT4
-
-[HKEY_LOCAL_MACHINE\\Software\\Wine\\Drives]
-"d:"="cdrom"
-EOF
-    DISPLAY="$DISP" wine regedit /S "$WORK/drives.reg" >/dev/null 2>&1 || true
+    printf '[CDROM Drive Letter With Colon]\r\nCDROMDrive=%s\r\n' "$letter" >"$GAME/CDROMDrive.cfg"
+    echo "winref: CD at $letter ($CD_MODE)"
 }
 
 set_audio() {
-    local drv='""'
-    [[ "${WINREF_AUDIO:-0}" == 1 ]] && drv='"pulse,alsa"'
+    # Wine 11 asserts in mmdevapi when no audio driver is configured, so the
+    # game always gets winepulse. Unless WINREF_AUDIO=1 its output goes to a
+    # private null sink: silent on the desktop, and the sink's monitor
+    # (winref_null.monitor) can be recorded to compare music and sound.
     cat >"$WORK/audio.reg" <<EOF
 REGEDIT4
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Drivers]
-"Audio"=$drv
+"Audio"="pulse"
 EOF
     DISPLAY="$DISP" wine regedit /S "$WORK/audio.reg" >/dev/null 2>&1 || true
+    if [[ "${WINREF_AUDIO:-0}" != 1 ]]; then
+        pactl list short sinks 2>/dev/null | grep -q '\bwinref_null\b' ||
+            pactl load-module module-null-sink sink_name=winref_null \
+                sink_properties=device.description=winref_null >/dev/null ||
+            die "could not create the PulseAudio null sink (pactl)"
+        export PULSE_SINK=winref_null
+    fi
 }
 
 start_x() {
@@ -165,7 +191,13 @@ cmd_stop() {
     local p; p=$(xvfb_pid)
     [[ -n "$p" ]] && kill "$p" 2>/dev/null || true
     rm -f "$WORK/xvfb.pid"
-    [[ "$CD_MODE" == cdemu ]] && cdemu unload 0 >/dev/null 2>&1 || true
+    if [[ "$CD_MODE" == cdemu ]]; then
+        local dev; dev=$(cdemu_device)
+        [[ -n "$dev" ]] && findmnt -n "$dev" >/dev/null && udisksctl unmount -b "$dev" >/dev/null 2>&1
+        cdemu unload 0 >/dev/null 2>&1 || true
+    fi
+    local m; m=$(pactl list short modules 2>/dev/null | awk '/sink_name=winref_null/ { print $1 }')
+    [[ -n "$m" ]] && pactl unload-module "$m" 2>/dev/null || true
     echo "winref: stopped"
 }
 

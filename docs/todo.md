@@ -9,7 +9,8 @@ Keep this current: tick items off when done, add what you discover.
       mana-profile; MCP `classic-mac-hardware` (`.mcp.json`)
 - [x] `tools/extract_cd.py`: data track + Redbook tracks as AIFF
 - [x] Ghidra project imported (`tools/ghidra_headless.sh import`)
-- [ ] winref: first run under Wine + CDEmu; record CD check, music, FMV,
+- [ ] winref: CD check still fails on E: (see findings 2026-10-29); then
+      first run under Wine + CDEmu; record CD check, music, FMV,
       640x480 and 800x600 results in findings.md; reference screenshots
 - [ ] winref: find the CD check path (which files on D: are probed) via
       `WINEDEBUG=+file,+mci` and in Ghidra (xrefs to `GetDriveTypeA`,
@@ -25,6 +26,9 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] `tools/x86oracle/` (Unicorn): run one pure function from the exe
 - [ ] `re/formats/`: SPR, ANI, CFG (plain + encrypted), SFT, MAP/MPS/NOD/
       EVT, TTD, WZD, FP, TAG, save games
+- [ ] Resolutions: support 800x600 and 1024x768 (user requirement
+      2026-10-29); check which modes Chaos.exe offers (data has 640x480
+      and 800x600 borders) and how 1024x768 is reached
 - [ ] Copy the Mac OS 9 docs reference (`resources/os9docs-master`,
       `MAC_OS9_GAME_DEVELOPMENT.md`) from JA2 PPC locally (git-ignored)
 
