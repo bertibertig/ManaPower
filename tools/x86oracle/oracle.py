@@ -18,7 +18,7 @@ import struct
 
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UcError
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_ESP, UC_X86_REG_EBP)
+                               UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_FPCW)
 
 PAGE = 0x1000
 STACK_TOP = 0x0F000000
@@ -69,6 +69,9 @@ class Oracle:
         self.uc.reg_write(UC_X86_REG_ECX, ecx & 0xFFFFFFFF)
         self.uc.reg_write(UC_X86_REG_EDX, edx & 0xFFFFFFFF)
         self.uc.reg_write(UC_X86_REG_EAX, 0)
+        # Windows starts threads with the x87 in 53-bit precision (control
+        # word 0x27F); Unicorn's default is 64 bits.
+        self.uc.reg_write(UC_X86_REG_FPCW, 0x27F)
         try:
             self.uc.emu_start(addr, RETURN_MAGIC, count=max_insns)
         except UcError as err:

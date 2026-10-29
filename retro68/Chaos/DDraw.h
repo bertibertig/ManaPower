@@ -50,6 +50,7 @@ extern DDSurface g_PrimarySurface;      // 0x00681C88
 extern DDSurface g_BackSurface;         // 0x00681688
 extern int g_bExclusive;
 extern int g_bRGB555;
+extern short g_nRedMask, g_nGreenMask, g_nBlueMask; // 0x006BEC24/26/28
 
 void DDraw_InitFullscreen(HWND hWnd, int width, int height, int bpp);
 void DDraw_InitWindowed(HWND hWnd);

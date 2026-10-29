@@ -1203,14 +1203,14 @@ address,name,module,status,notes
 0x0049B770,,?Flatwin..game,unknown,gap
 0x0049BF50,,?Flatwin..game,unknown,gap
 0x0049BF60,,?Flatwin..game,unknown,gap
-0x0049BF90,,?Flatwin..game,unknown,gap
-0x0049BFB0,,?Flatwin..game,unknown,gap
+0x0049BF90,Font_FreeList,Font,reconstructed,manual: retro68/Chaos/Font.cpp
+0x0049BFB0,Font_CharWidth,Font,verified,manual: retro68/Chaos/Font.cpp (via test_font.py)
 0x0049C0B0,,?Flatwin..game,unknown,gap
-0x0049C100,,?Flatwin..game,unknown,gap
-0x0049C300,,?Flatwin..game,unknown,gap
+0x0049C100,Font_Load,Font,reconstructed,manual: retro68/Chaos/Font.cpp (module inferred)
+0x0049C300,Font_DrawText,Font,verified,manual: retro68/Chaos/Font.cpp; tools/x86oracle/test_font.py
 0x0049C7B0,,?Flatwin..game,unknown,gap
 0x0049CC50,,?Flatwin..game,unknown,gap
-0x0049CF90,,?Flatwin..game,unknown,gap
+0x0049CF90,Font_Height,Font,reconstructed,manual: retro68/Chaos/Font.cpp
 0x0049CFE0,,?Flatwin..game,unknown,gap
 0x0049D030,MainMenu_Construct,?Flatwin..game,named,"manual: object 0x00634888, vtable 0x005A4354"
 0x0049D0D0,,?Flatwin..game,unknown,gap
@@ -2782,7 +2782,7 @@ address,name,module,status,notes
 0x00566CD0,,?speechctrl..end,unknown,gap
 0x00567440,,?speechctrl..end,unknown,gap
 0x00567940,,?speechctrl..end,unknown,gap
-0x00567D20,,?speechctrl..end,unknown,gap
+0x00567D20,Glyph_Blit,Font,verified,manual: retro68/Chaos/Font.cpp (via test_font.py)
 0x00568070,,?speechctrl..end,unknown,gap
 0x00568080,,?speechctrl..end,unknown,gap
 0x00568090,,?speechctrl..end,unknown,gap
@@ -2791,7 +2791,7 @@ address,name,module,status,notes
 0x005680E0,,?speechctrl..end,unknown,gap
 0x005680F0,,?speechctrl..end,unknown,gap
 0x00568110,,?speechctrl..end,unknown,gap
-0x00568130,,?speechctrl..end,unknown,gap
+0x00568130,Palette_BuildLevels,Font,reconstructed,manual: retro68/Chaos/Font.cpp; dark levels x87 (53-bit) not yet oracle-checked
 0x00568770,,?speechctrl..end,unknown,gap
 0x00569020,,?speechctrl..end,unknown,gap
 0x005698A0,,?speechctrl..end,unknown,gap

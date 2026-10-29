@@ -365,3 +365,12 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   and 30 random game JPEGs, compared with the DLL run under Wine by
   tools/wintest/jpegcheck.c). IJG 7+ would not: it changed the chroma
   upsampling.
+
+## 2026-10-29 — Sprites, fonts, x87 precision
+
+- 16-bit sprites and text drawing are verified against the original in
+  the x86 oracle (test_sprite_blit.py, test_font.py). The oracle now sets
+  the x87 control word to 0x27F (53-bit precision) as Windows does for
+  every thread; with Unicorn's 64-bit default the anti-aliased glyph
+  blends differed in single pixels. MSVC code with x87 arithmetic is
+  reproduced exactly by double arithmetic in the same order.
