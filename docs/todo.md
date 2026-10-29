@@ -83,7 +83,23 @@ Keep this current: tick items off when done, add what you discover.
       decoding or transcode)
 - [ ] DirectInput (keyboard/mouse) — the window procedure ignores mouse
       messages, input comes from DirectInput
-- [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels
+- [ ] DirectSound (Sound_Init 0x00555F20 ...) on Sound Manager channels.
+      Analysed 2026-10-29: the sound module (0x00555060-0x00558DD0, ~45
+      functions) reads a sound index from the Sounds folder (sections
+      incl. [Randomised], [Optimisation] MaxSimultaneousSounds, [Tuning]
+      distances), loads WAVs with mmio, creates a primary buffer (looping
+      Play) and secondary buffers per sample; DirectSound slots used:
+      DS SetCooperativeLevel(PRIORITY), DSB GetVolume/SetVolume/Play/Stop
+      (more in the play functions). Platform: IDirectSound/
+      IDirectSoundBuffer COM over Sound Manager channels, dB*100 volume.
+- [ ] Main menu with title music: the first screen 0x006348F0 is a boot
+      screen (vtable 0x005A5480; Enter 0x00540920 loads heading/body/
+      tooltip/yellow fonts (.sft), Buttons/border sprites (.spr), the
+      interface, cursor and game systems, then pushes the main menu
+      0x00634888, vtable 0x005A4354, Enter 0x0049D140 starts mainTrack).
+      Needs .sft/.spr loaders, the dialog framework (base 0x004BEAD0) and
+      the menu's draw code; screen vtable: +0 Enter, +4 Leave, +8
+      Suspend, +0xC Resume, +0x10 Update, +0x14 OnMessage
 - [ ] `jpeg_read` on IJG libjpeg
 - [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
 - [ ] HFS 31-character limit: map long game file names (sounds,
