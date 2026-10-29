@@ -24,7 +24,7 @@
 /local.env
 /machines.json
 /MAC_OS9_GAME_DEVELOPMENT.md
-/resources/os9docs-master/
+/resources/
 
 # Build and test output
 /retro68/build*/

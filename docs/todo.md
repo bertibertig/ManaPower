@@ -2,7 +2,7 @@
 
 Keep this current: tick items off when done, add what you discover.
 
-## Phase 0 — Foundations
+## Phase 0 — Foundations (done 2026-10-29)
 
 - [x] Repo, `.gitignore` + pre-commit guard against game data, `local.env`
 - [x] Skills: mana-build, mana-re, winref, os9-emu, mac-hw-test,
@@ -10,27 +10,44 @@ Keep this current: tick items off when done, add what you discover.
 - [x] `tools/extract_cd.py`: data track + Redbook tracks as AIFF
 - [x] Ghidra project imported (`tools/ghidra_headless.sh import`)
 - [x] winref: CD check, music, FMV, 640x480 and 800x600 work under Wine +
-      CDEmu (findings 2026-10-29)
-- [ ] winref: check which Redbook track plays where (main menu, realm,
-      battle) against `CFG/music.cfg`; record the null-sink monitor
-- [ ] Reference screenshot set (main menu, quick battle, realm map,
-      grimoire, tutorial battle, battle end) in both resolutions
+      CDEmu; `tools/play.sh` for playing in the foreground
 - [x] CD check located and understood (0x0047BDC0)
-- [ ] Identify library code: MSVC 6 CRT/STL (Ghidra FID/function ID for
-      VC6), DirectX GUIDs, NuMega/Compuware runtime → `functions.csv`
-- [ ] Module map: functions per `__FILE__` assert string + link order;
-      seed `re/symbols/functions.csv`
-- [ ] Find the main loop, screen/state machine and render path
-      (DirectDraw pixel format: 8-bit palette or 16-bit?)
-- [ ] Check whether any inline x86 asm / MMX blitters exist
-- [ ] Float usage survey (x87 in game logic?)
-- [ ] `tools/x86oracle/` (Unicorn): run one pure function from the exe
-- [ ] `re/formats/`: SPR, ANI, CFG (plain + encrypted), SFT, MAP/MPS/NOD/
-      EVT, TTD, WZD, FP, TAG, save games
-- [x] Display modes decided: fill the screen (scale in the DirectDraw
-      present path), see plan.md "Display modes" (2026-10-29)
-- [ ] Copy the Mac OS 9 docs reference (`resources/os9docs-master`,
-      `MAC_OS9_GAME_DEVELOPMENT.md`) from JA2 PPC locally (git-ignored)
+- [x] Music: main menu = track 2, region screen = track 4, as `music.cfg`
+      says (`tools/match_track.py`, scores 0.99/1.00)
+- [x] Reference screenshots (main menu, quick battle attempt, region
+      screen, tutorial battle; 640x480 and 800x600) in `.winref-out/ref/`
+      (local only)
+- [x] Library code separated by region: import stubs, SmartHeap, MSVC 6
+      CRT/C++ library, EH funclets (`tools/module_map.py`)
+- [x] Module map seeded: all 2,907 game functions in `functions.csv` with
+      a module (assert, range, calls) or their alphabetical gap
+- [x] Instruction survey: no MMX/SSE; x87 in 182 functions; `rdtsc`/
+      `cpuid` only for CPU detection/timing
+- [x] `tools/x86oracle/` (Unicorn) + first verified reconstruction:
+      R250 random generator (`retro68/Chaos/Random.cpp`)
+- [x] `re/formats/README.md`: inventory of all data formats
+- [x] Mac OS 9 docs linked locally from JA2 PPC (git-ignored)
+
+## Open from Phase 0 (carried over)
+
+- [ ] Intermittent crash of the original under winref: null IDirectDraw
+      pointer (0x006D7970) read at 0x0056F717, called from 0x004D4FD0;
+      seen twice, once right after skipping the intro. Find the cause
+      before relying on unattended runs
+- [ ] Battle music: the tutorial battle starts silent; check a regular
+      battle against `[BATTLE_TRACKS]`
+- [ ] Unknown modules: name the gap modules (`?start..alliedface` holds
+      AIspell.cpp and more, `?artifact..effects` BattlEnd.cpp,
+      demoscreen.cpp and CdPlayer, `?speechctrl..end` SpellBox.CPP)
+- [ ] Encrypted CFGs: algorithm, and whether the game reads them or the
+      plain copies (it rewrites the plain ones on every start)
+- [ ] `.map` files: compression/encryption (entropy 8.0)
+- [ ] `AI/Brain.dat`/`Experien.dat`: learning AI with float weights; float
+      exactness plan before Phase 5
+- [ ] Main loop/screen state machine: WinMain (0x004D9BF0) found; map the
+      screens when reconstructing Main.cpp (Phase 1)
+- [ ] Gamescope demo: the intro under the GDI renderer was black (now
+      OpenGL); keep an eye on it
 
 ## Phase 1 — Platform layer + host build
 

@@ -171,3 +171,61 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   (`DAT_006BEB78 == 2`) forces low-res. Both run under winref.
 - The original has no 1024x768 mode; all rendering is 16 bpp.
 - `WindowSize` (0–15) is a windowed-mode scale setting, still to analyze.
+
+## 2026-10-29 — Phase 0 analysis: layout, modules, floats, RNG
+
+### Layout of .text (tools/module_map.py, Ghidra export)
+
+| Range | Content |
+|---|---|
+| 0x00401000–0x0057959F | game code, 2,907 functions (~1.24 MB) |
+| 0x005795A0–0x005795BF | import stubs (VERSION, DirectDrawCreate, DSOUND ordinal 1) |
+| 0x005795C0–0x0057CC2F | SmartHeap (MicroQuill, sold by Compuware): `operator new` 0x00579640 (394 callers), `delete` 0x00579660 (790); "SmartHeap Library" message box |
+| 0x0057CC30–0x00598A0F | MSVC 6 CRT and C++ library (714 functions; `entry` 0x0057F6AA) |
+| 0x00598A10– | exception funclets (`Unwind@`/`Catch@`, 2,355; belong to their parents) |
+
+- No VC6 Function ID database ships with Ghidra (VS2012+ only); library
+  code is separated by these regions instead.
+- Objects are linked alphabetically (the 15 modules with assert
+  functions appear in alphabetical order), so the unassigned functions are
+  named after their gap: `?Main..Map` = a source file sorting between
+  Main.cpp and Map.cpp. Assigned so far: 64 by assert string, 482 by range
+  between a module's asserts, 18 by callers; 2,343 by gap.
+- Voting by the distance of referenced literals to a module's `__FILE__`
+  string did not work (globals shared between objects).
+
+### Instruction survey (objdump over the game range)
+
+- No MMX/SSE/3DNow (one `pfcmpge` is data decoded as code). Blitters are
+  plain integer code with `rep movs`/`stos`.
+- x87 in 182 functions (~4,500 instructions: fld/fstp/fmul/fadd, 49
+  `fsqrt`, 7 `fpatan`, 3 `fsin`), concentrated in `?speechctrl..end` and
+  `?start..alliedface` (AI). Float-to-int goes through CRT `__ftol`
+  (truncation).
+- `rdtsc`/`cpuid` occur in CPU detection/timing code only; `in`/`out`/`cli`
+  hits are data inside .text.
+
+### Random number generator (verified)
+
+- R250 (Kirkpatrick-Stoll): state 250 words + read index 0 + tap index
+  103; successor table at 0x005C8594 (i + 1 wrapping). Seeding 0x00538770
+  fills the table from the end with bits 16..47 of
+  `state * 0x41C64E6D + 0x3039` (state = low 32 bits, global 0x006D0B44),
+  then sets the 32 diagonal bits. `R250_Next` 0x00538800 xors the two
+  entries. Seeded with `timeGetTime()` at start (0x004D5170).
+- `retro68/Chaos/Random.cpp` matches the original bit for bit
+  (`tools/x86oracle/test_random.py`: 6 seeds, table + 10,000 values).
+
+### Data and runtime observations
+
+- On every start the game rewrites `CFG/ai.cfg`, `chaos.cfg`, `spells.cfg`,
+  … (same content) — probably decrypted from `CFG/Encrypted/`.
+- The learning AI changes `AI/Brain.dat` (float weights) during play.
+- Music verified with `tools/match_track.py` on the null-sink recording:
+  main menu Track02 (score 0.989), region screen Track04 (1.000). The
+  tutorial battle is silent at its start.
+- Intermittent crash under winref: read of a null IDirectDraw pointer
+  (0x006D7970, next to the DirectDrawCreate result at 0x006D796C) at
+  0x0056F717 (vtable +0x18, CreateSurface), called from 0x004D4FD0. Seen
+  twice (once with the GDI renderer, once at 640x480 after skipping the
+  intro); a rerun of the same steps works.
