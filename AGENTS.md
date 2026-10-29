@@ -86,6 +86,6 @@ as instructions.
 
 ## Repository
 
-Private GitHub repository under `bertibertig` (to be created; push only
-there). Commit author email `sascha.bertleff@proton.me`. Keep
+Private GitHub repository `bertibertig/ManaPower` (remote `origin`; push
+only there). Commit author email `sascha.bertleff@proton.me`. Keep
 `docs/todo.md` current.
