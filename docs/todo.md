@@ -100,7 +100,17 @@ Keep this current: tick items off when done, add what you discover.
       0x00634888, vtable 0x005A4354, Enter 0x0049D140 starts mainTrack).
       Needs .sft/.spr loaders, the dialog framework (base 0x004BEAD0) and
       the menu's draw code; screen vtable: +0 Enter, +4 Leave, +8
-      Suspend, +0xC Resume, +0x10 Update, +0x14 OnMessage
+      Suspend, +0xC Resume, +0x10 Update, +0x14 OnMessage.
+      Measured 2026-10-29 (functions.jsonl re-exported with the vtable
+      methods): BootScreen_Enter reaches 92 functions (57 KB x86), the
+      main menu's 16 methods 66 (20 KB); largest subtrees: Sprite_Load
+      0x00564110 (20 functions, 22 KB: effect palettes from
+      cfg\tables.cfg), interface/dialog init 0x004C61B0/0x004C8990/
+      0x004CB890/0x004CEAC0 (~24 KB each, shared), 0x00493910 (26 KB),
+      0x004F27D0 (8.5 KB data loader), 0x005376C0, cursor 0x00499950.
+      Order: SPR format + loader (re/formats/spr.md), SFT fonts
+      (0x0049C100), blitters, cursor, dialog framework, boot screen,
+      main menu
 - [ ] `jpeg_read` on IJG libjpeg
 - [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
 - [ ] HFS 31-character limit: map long game file names (sounds,
