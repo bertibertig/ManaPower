@@ -138,6 +138,23 @@ host as JA2 did with Smacker. If it is too slow on the 604/120 target,
 fall back to an offline transcode in `extract_cd.py` (decision after
 measuring on the PowerBook, Phase 6).
 
+## Display modes
+
+The original renders at 640x480 or 800x600 in 16 bpp (`IsHighRes`).
+Requirement (2026-10-29): the port supports 800x600 and 1024x768 Mac
+displays. Plan: the game keeps its two original modes 1:1 (same layout,
+same pixels); the platform layer's DirectDraw `SetDisplayMode` picks the
+Mac screen mode:
+
+- 800x600 display: high-res mode fills the screen 1:1; low-res mode is
+  centered (or the display switches to 640x480 where available).
+- 1024x768 display (PowerBook LCD): the 800x600 picture is centered 1:1
+  with a black border by default; optional scaling (nearest/bilinear, a
+  setting in `options.cfg`) where the hardware is fast enough.
+
+Whether the display itself switches mode (Display Manager) or stays at its
+native resolution is a per-machine option, since LCDs scale badly.
+
 ## Phases
 
 | Phase | Content | Exit criterion |

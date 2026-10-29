@@ -114,11 +114,60 @@ section last.
 - CD check, observed with `WINEDEBUG=+mci,+mcicda,+file`: the game reads
   `CDRomDrive.cfg`, opens MCI `cdaudio` with element `"<letter>:"`, sets
   `MCI_FORMAT_TMSF`, asks `MCI_STATUS_LENGTH` and `MCI_STATUS_MODE`, then
-  closes. With the earlier (broken) D: mapping, mode was `0x20D`
-  (`MCI_MODE_OPEN`) and the dialog "Bitte legen Sie die CD ein …"
-  (Abbruch/Wiederholen/Ignorieren; otherwise network play only) appeared.
-- **Open:** with E: mounted correctly the same dialog still appears. Next:
-  re-trace with `+mci,+mcicda,+cdrom` on E: (mode/TOC values Wine returns
-  from the CDEmu device) and find the check in Ghidra (xrefs to
-  `mciSendCommandA` near the `CDRomDrive.cfg` string) to see which value
-  fails.
+  closes. (`MCI_STATUS_MODE` 0x20D is `MCI_MODE_STOP`, not "open".)
+
+## 2026-10-29 — CD check, FMV and video modes (winref working)
+
+### CD check (Chaos.exe 0x0047BDC0, SJE_CdPlayer class, called from
+WinMain 0x004D9BF0 and the CD player open 0x0047B320)
+
+1. `GetDriveTypeA(<CDROMDrive letter>)` must be `DRIVE_CDROM` (5).
+2. MCI `cdaudio`, time format TMSF, `MCI_STATUS_LENGTH` (whole disc): the
+   low byte of the packed MSF result (minutes) must be 75 or 76 (`'K'`,
+   `'L'`). The original disc is 75:43:10.
+3. One of four FMVs, picked with the game's random generator
+   (0x00538800 & 3), must exist on the CD with an exact size: Intro0
+   37,825,536, Intro1 21,665,792, Medieval 14,652,416, Greek 5,533,184.
+   Pass → returns 1; skipped entirely when the byte at 0x006BECD8 is set.
+- On failure the game shows `STR_26` of `CFG/common dialog text.cfg`
+  (Abbruch/Wiederholen/Ignorieren; "Ignorieren" = network play only).
+- Port consequence: the MCI layer must report the original disc length
+  (75:43:10, 13 tracks, the CD's TOC) and the CD-letter paths must map to
+  the bundle, so the reconstructed check passes unchanged.
+- Wine detail: right after the CDEmu image is mounted, Wine's mountmgr can
+  serve a stale TOC (MCI length 1:03:69); a second query is right.
+  `tools/wintest/mcicheck.c` (same MCI calls) is run by winref until the
+  length is 75–76 min before the game starts.
+
+### Redbook music
+
+- Wine's `mcicda` plays the audio tracks digitally (`IOCTL_CDROM_RAW_READ`
+  + DirectSound), so the music comes out of the game's own PulseAudio
+  stream (into `winref_null`); CDEmu's analog audio output is not needed.
+  The main menu stream was confirmed on the sink monitor (peak 14352);
+  which track plays is not yet checked against `music.cfg`.
+
+### FMV
+
+- Wine 11's own DirectShow cannot play the Indeo 4 AVIs: winegstreamer's
+  demuxer yields "Unknown video format" (`amt_from_wg_format_video`), the
+  AMStream graph fails, and the game silently skips the movie (~16 s black,
+  then menu).
+- Fix in winref: the DirectX Media 5.2 runtime on the game CD
+  (`Dxmedia/Redist/DXMEDIA.EXE`: Quartz.dll, Amstream.dll, Devenum.dll,
+  Intel `ir41_32.ax` + `ir41_qc*.dll`), registered with the 32-bit
+  `syswow64\regsvr32.exe` and loaded as native
+  (`WINEDLLOVERRIDES=quartz,amstream,devenum=n`). The intro then plays
+  (640x360 letterboxed in 640x480) after the CD check, before the menu;
+  Escape skips it.
+- Intro condition in WinMain: bytes 0x006BB391 != 0 and 0x006BB36D == 0
+  (written through a settings struct; `PlayFMV=TRUE` in `prefs.cfg`).
+
+### Video modes
+
+- `CFG/prefs.cfg` `[VIDEO] IsHighRes` (read at 0x005364D0) is a boolean:
+  FALSE → `SetDisplayMode(640, 480, 16)`, TRUE → `SetDisplayMode(800,
+  600, 16)` (seen in `WINEDEBUG=+ddraw`). Multiplayer
+  (`DAT_006BEB78 == 2`) forces low-res. Both run under winref.
+- The original has no 1024x768 mode; all rendering is 16 bpp.
+- `WindowSize` (0–15) is a windowed-mode scale setting, still to analyze.

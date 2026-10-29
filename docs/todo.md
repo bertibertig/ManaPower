@@ -9,12 +9,13 @@ Keep this current: tick items off when done, add what you discover.
       mana-profile; MCP `classic-mac-hardware` (`.mcp.json`)
 - [x] `tools/extract_cd.py`: data track + Redbook tracks as AIFF
 - [x] Ghidra project imported (`tools/ghidra_headless.sh import`)
-- [ ] winref: CD check still fails on E: (see findings 2026-10-29); then
-      first run under Wine + CDEmu; record CD check, music, FMV,
-      640x480 and 800x600 results in findings.md; reference screenshots
-- [ ] winref: find the CD check path (which files on D: are probed) via
-      `WINEDEBUG=+file,+mci` and in Ghidra (xrefs to `GetDriveTypeA`,
-      `CDRomDrive.cfg`)
+- [x] winref: CD check, music, FMV, 640x480 and 800x600 work under Wine +
+      CDEmu (findings 2026-10-29)
+- [ ] winref: check which Redbook track plays where (main menu, realm,
+      battle) against `CFG/music.cfg`; record the null-sink monitor
+- [ ] Reference screenshot set (main menu, quick battle, realm map,
+      grimoire, tutorial battle, battle end) in both resolutions
+- [x] CD check located and understood (0x0047BDC0)
 - [ ] Identify library code: MSVC 6 CRT/STL (Ghidra FID/function ID for
       VC6), DirectX GUIDs, NuMega/Compuware runtime → `functions.csv`
 - [ ] Module map: functions per `__FILE__` assert string + link order;
@@ -26,9 +27,10 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] `tools/x86oracle/` (Unicorn): run one pure function from the exe
 - [ ] `re/formats/`: SPR, ANI, CFG (plain + encrypted), SFT, MAP/MPS/NOD/
       EVT, TTD, WZD, FP, TAG, save games
-- [ ] Resolutions: support 800x600 and 1024x768 (user requirement
-      2026-10-29); check which modes Chaos.exe offers (data has 640x480
-      and 800x600 borders) and how 1024x768 is reached
+- [ ] Resolutions: the port must run on 800x600 and 1024x768 displays
+      (user requirement 2026-10-29). The original has only 640x480 and
+      800x600 (16 bpp); decide how the game picture is shown on a
+      1024x768 screen (see plan.md, "Display modes")
 - [ ] Copy the Mac OS 9 docs reference (`resources/os9docs-master`,
       `MAC_OS9_GAME_DEVELOPMENT.md`) from JA2 PPC locally (git-ignored)
 

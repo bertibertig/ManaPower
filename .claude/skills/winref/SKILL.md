@@ -56,8 +56,22 @@ tools/winref.sh stop
 - `stop` also unloads the CDEmu slot; `reset` drops the game copy (saves,
   prefs, AI experience) but keeps the prefix.
 
+## What happens at start
+
+1. Xvfb, game copy (`IsHighRes` set from `WINREF_RES`), Wine prefix.
+2. CDEmu: fresh load of the image, `udisksctl mount`, Wine assigns the
+   drive letter (E:), written to `CDROMDrive.cfg`.
+3. Once per prefix: DirectX Media 5.2 from the CD (native Quartz/AMStream/
+   DevEnum + Intel Indeo 4) — Wine's own DirectShow cannot play the IV41
+   FMVs.
+4. `mcicheck.exe` (built from `tools/wintest/mcicheck.c` with
+   i686-w64-mingw32-gcc) waits until MCI reports the disc as 75–76 min,
+   which the game's CD check requires (Wine can serve a stale TOC right
+   after mounting).
+5. The game starts: CD check, intro (Escape skips), main menu after ~35 s.
+
 ## Status (2026-10-29)
 
-Script written, not run yet: the first task of Phase 0 in docs/plan.md is
-to bring it up and record what works (CD check, music, FMV, both
-resolutions) in docs/findings.md.
+Working: CD check, Redbook music (digital, into `winref_null`), intro FMV,
+640x480 and 800x600. Not checked yet: per-screen music tracks, realm FMVs,
+multiplayer.

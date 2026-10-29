@@ -25,8 +25,8 @@ set -euo pipefail
 #   tools/winref.sh status|stop|reset
 #
 # Variables: WINREF_DIR (default $EMU_WORK_DIR/mana-winref), WINREF_DISPLAY
-# (default :78), WINREF_RES (default 640x480; 800x600 for the high-res
-# mode), WINREF_CD=cdemu|dir, WINREF_AUDIO=1 to hear the game (default:
+# (default :78), WINREF_RES (640x480 default, or 800x600: sets IsHighRes
+# in the game copy's CFG/prefs.cfg to match), WINREF_CD=cdemu|dir, WINREF_AUDIO=1 to hear the game (default:
 # PulseAudio null sink winref_null, record its monitor to capture audio).
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -42,7 +42,9 @@ OUT_DIR="${WINREF_OUT_DIR:-$ROOT_DIR/.winref-out}"
 PREFIX="$WORK/prefix"
 GAME="$WORK/game"
 export WINEPREFIX="$PREFIX" WINEDEBUG="${WINEDEBUG:--all}"
-export WINEDLLOVERRIDES="ddraw=b;dsound=b;mscoree,mshtml="
+# Native DirectShow 5.2 from the game CD (setup_dshow): Wine's own quartz
+# cannot demultiplex the Indeo 4 (IV41) FMVs.
+export WINEDLLOVERRIDES="quartz,amstream,devenum=n;ddraw=b;dsound=b;mscoree,mshtml="
 
 die() { echo "winref: $*" >&2; exit 1; }
 xd() { DISPLAY="$DISP" xdotool "$@"; }
@@ -66,6 +68,12 @@ setup_game() {
         [[ -e "$GAME/$n" ]] || cp -r "$GAME_SRC/$n" "$GAME/$n"
     done
     mkdir -p "$GAME/Save"
+    # The game has two modes (IsHighRes, read at 0x005364D0): 640x480 and
+    # 800x600, both 16 bpp. Match the private screen size.
+    local hr=FALSE
+    [[ "$RES" == 800x600 ]] && hr=TRUE
+    [[ "$RES" == 640x480 || "$RES" == 800x600 ]] || die "WINREF_RES must be 640x480 or 800x600"
+    sed -i "s/^IsHighRes=.*/IsHighRes=$hr\r/" "$GAME/CFG/prefs.cfg"
 }
 
 setup_prefix() {
@@ -80,6 +88,29 @@ cdemu_device() {
     cdemu device-mapping 2>/dev/null | awk '$1 == "0" { print $2 }'
 }
 
+setup_dshow() {
+    # The CD's DirectX Media 5.2 runtime (what the Windows installer offers):
+    # Quartz/AMStream/DevEnum plus Intel's Indeo 4 filter ir41_32.ax, copied
+    # into the prefix's 32-bit system dir and registered once.
+    local stamp="$PREFIX/.mana-dshow" redist="$CD_MOUNT/Dxmedia/Redist/DXMEDIA.EXE" tmp f
+    [[ -f "$stamp" ]] && return 0
+    [[ -f "$redist" ]] || redist="$CD_DIR/Dxmedia/Redist/DXMEDIA.EXE"
+    [[ -f "$redist" ]] || die "DXMEDIA.EXE not found on the CD"
+    tmp=$(mktemp -d)
+    7z e -y -o"$tmp" "$redist" Quartz.dll Amstream.dll Devenum.dll ir41_32.ax \
+        ir41_qc.dll ir41_qcx.dll >/dev/null || die "could not unpack $redist"
+    for f in "$tmp"/*; do
+        cp "$f" "$PREFIX/drive_c/windows/syswow64/$(basename "$f" | tr A-Z a-z)"
+    done
+    rm -rf "$tmp"
+    for f in quartz.dll amstream.dll devenum.dll ir41_32.ax; do
+        DISPLAY="$DISP" wine 'C:\windows\syswow64\regsvr32.exe' /s "C:\\windows\\syswow64\\$f" \
+            >/dev/null 2>&1 || die "regsvr32 $f failed"
+    done
+    touch "$stamp"
+    echo "winref: DirectShow 5.2 + Indeo 4 from the CD installed"
+}
+
 setup_cd() {
     # cdemu: fresh load (a stale slot reports "no medium"), mount through
     # udisks like a real CD, and let Wine's mountmgr pick the drive letter;
@@ -87,6 +118,7 @@ setup_cd() {
     # device is removed by mountmgr at startup. dir: D: = extracted files,
     # type cdrom, no device (CD check of files only, no music).
     local dev="" letter="" mnt="" l
+    CD_MOUNT=""
     if [[ "$CD_MODE" == cdemu ]]; then
         [[ -n "$CD_IMAGE" ]] || die "set MANA_CD_IMAGE in local.env (or WINREF_CD=dir)"
         command -v cdemu >/dev/null || die "cdemu not installed (or WINREF_CD=dir)"
@@ -107,6 +139,7 @@ setup_cd() {
             findmnt -n "$dev" >/dev/null || die "udisksctl could not mount $dev"
         fi
         mnt=$(findmnt -n -o TARGET "$dev")
+        CD_MOUNT=$mnt
         rm -f "$PREFIX/dosdevices/d:" "$PREFIX/dosdevices/d::"
         DISPLAY="$DISP" wineboot -r >/dev/null 2>&1 || true
         for l in "$PREFIX"/dosdevices/?:; do
@@ -121,8 +154,31 @@ setup_cd() {
         DISPLAY="$DISP" wine regedit /S "$WORK/drives.reg" >/dev/null 2>&1 || true
         letter=D:
     fi
+    CD_LETTER=$letter
     printf '[CDROM Drive Letter With Colon]\r\nCDROMDrive=%s\r\n' "$letter" >"$GAME/CDROMDrive.cfg"
     echo "winref: CD at $letter ($CD_MODE)"
+}
+
+wait_cd_ready() {
+    # Chaos.exe's CD check (0x0047BDC0) wants an MCI disc length of 75 or
+    # 76 minutes. Right after mounting, Wine's mountmgr can cache a stale
+    # TOC and the game shows "Bitte legen Sie die CD ein". Probe with the
+    # same MCI calls (tools/wintest/mcicheck.c) until the length is right.
+    local exe="$WORK/mcicheck.exe" out
+    if [[ ! -f "$exe" || "$ROOT_DIR/tools/wintest/mcicheck.c" -nt "$exe" ]]; then
+        i686-w64-mingw32-gcc -O2 -o "$exe" "$ROOT_DIR/tools/wintest/mcicheck.c" -lwinmm ||
+            die "could not build mcicheck.exe (needs i686-w64-mingw32-gcc)"
+    fi
+    for _ in $(seq 10); do
+        out=$(DISPLAY="$DISP" wine "$exe" "$CD_LETTER" 2>/dev/null | tr -d '\r')
+        if grep -qE '^LENGTH: err 0, [0-9a-f]+ = 7[56]:' <<<"$out"; then
+            grep '^LENGTH' <<<"$out" | sed 's/^/winref: CD /'
+            return 0
+        fi
+        sleep 2
+    done
+    printf '%s\n' "$out" >&2
+    die "the CD in $CD_LETTER does not report 75-76 minutes; the game's CD check would fail"
 }
 
 set_audio() {
@@ -161,6 +217,8 @@ cmd_start() {
     setup_prefix
     setup_cd
     set_audio
+    setup_dshow
+    [[ "$CD_MODE" == cdemu ]] && wait_cd_ready
     if pgrep -f '[Cc]haos\.exe' -U "$UID" >/dev/null; then
         echo "winref: Chaos.exe already running on $DISP"; return 0
     fi
