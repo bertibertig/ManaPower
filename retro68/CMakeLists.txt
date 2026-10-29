@@ -30,6 +30,8 @@ set(MANA_PLATFORM_SOURCES
     Platform/amstream.cpp
     Platform/avi.c
     Platform/pcm.c
+    Platform/mmio.c
+    Platform/dsound.cpp
     third_party/indeo4/indeo4.c
     third_party/indeo4/ivi.c
     third_party/indeo4/ivi_dsp.c
@@ -58,7 +60,7 @@ set(MANA_INCLUDE_OPTIONS
 set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu99;-Wall;-Wextra;-Wno-unused-parameter")
 # The COM interfaces of DirectDraw and AMStream are C++.
-set_source_files_properties(Platform/ddraw.cpp Platform/amstream.cpp PROPERTIES
+set_source_files_properties(Platform/ddraw.cpp Platform/amstream.cpp Platform/dsound.cpp PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-iquote;${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu++98;-Wall;-Wextra;-Wno-unused-parameter")
 # FFmpeg's Indeo 4 decoder (LGPL 2.1+), unchanged, on its compatibility
 # headers. It mixes int and int32_t pointers, which differ in name only

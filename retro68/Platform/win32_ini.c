@@ -254,6 +254,43 @@ DWORD GetPrivateProfileStringA(LPCSTR section, LPCSTR key, LPCSTR defaultValue, 
     }
 }
 
+/* All "key=value" lines of a section (comments included, as Windows
+   returns them), each 0-terminated, the list ending in a second 0.
+   Returns the length without the final 0, or size - 2 when truncated. */
+DWORD GetPrivateProfileSectionA(LPCSTR section, LPSTR buffer, DWORD size, LPCSTR fileName)
+{
+    ManaIniFile *file;
+    const char *cursor, *nameStart, *nameEnd;
+    int inSection = 0;
+    DWORD used = 0;
+    Line line;
+
+    if (buffer == NULL || size < 2)
+        return 0;
+    buffer[0] = buffer[1] = 0;
+    file = Load(fileName);
+    cursor = file ? file->text : NULL;
+    while (NextLine(cursor, &line)) {
+        const char *start = line.start, *end = line.end;
+        cursor = line.next;
+        if (SectionLine(&line, &nameStart, &nameEnd)) {
+            if (inSection)
+                break;
+            inSection = SameName(nameStart, nameEnd, section);
+            continue;
+        }
+        Trim(&start, &end);
+        if (!inSection || start == end)
+            continue;
+        if (used + (DWORD)(end - start) + 2 > size) {
+            used = AppendName(buffer, size, used, start, end);
+            return size - 2;
+        }
+        used = AppendName(buffer, size, used, start, end);
+    }
+    return used ? used - 1 : 0;
+}
+
 UINT GetPrivateProfileIntA(LPCSTR section, LPCSTR key, int defaultValue, LPCSTR fileName)
 {
     char value[64];
