@@ -76,6 +76,12 @@ int AviOpen(AviFile *avi, const char *windowsPath)
     avi->file = ManaFOpen(windowsPath, "rb");
     if (avi->file == NULL)
         return 0;
+    /* Unbuffered: newlib's buffered fread fills a 1 KB buffer per read
+       call, 300 ms for a 256 KB window on the PowerBook; unbuffered it
+       reads straight into the window. */
+    setvbuf(avi->file, NULL, _IONBF, 0);
+    fseek(avi->file, 0, SEEK_END);
+    avi->fileSize = (unsigned long)ftell(avi->file);
     if (!ReadAt(avi->file, 0, riff, 12) || memcmp(riff, "RIFF", 4) != 0 || memcmp(riff + 8, "AVI ", 4) != 0)
         goto bad;
     fileEnd = 8 + ManaReadLE32(riff + 4);
@@ -130,15 +136,50 @@ bad:
     return 0;
 }
 
+/* Chunks are served from two windows of the file (least recently used one
+   replaced). The movie player reads the video chunks in order and the
+   audio up to seconds ahead; read one by one, the two streams made the
+   disk seek back and forth for every frame (20-40 ms per read on the
+   PowerBook). With a window each, both streams read sequentially. */
+#define AVI_WINDOW (256 * 1024UL)
+
 int AviRead(AviFile *avi, const AviChunk *chunk, void *buffer)
 {
-    return ReadAt(avi->file, chunk->offset, buffer, chunk->size);
+    AviWindow *window;
+    int index;
+
+    ++avi->reads;
+    for (index = 0; index < 2; ++index) {
+        window = &avi->windows[index];
+        if (window->data && chunk->offset >= window->offset &&
+            chunk->offset + chunk->size <= window->offset + window->size) {
+            memcpy(buffer, window->data + (chunk->offset - window->offset), chunk->size);
+            window->used = avi->reads;
+            return 1;
+        }
+    }
+    if (chunk->size > AVI_WINDOW)
+        return ReadAt(avi->file, chunk->offset, buffer, chunk->size);
+    window = avi->windows[0].used <= avi->windows[1].used ? &avi->windows[0] : &avi->windows[1];
+    if (window->data == NULL && (window->data = (unsigned char *)malloc(AVI_WINDOW)) == NULL)
+        return ReadAt(avi->file, chunk->offset, buffer, chunk->size);
+    window->offset = chunk->offset;
+    window->size = avi->fileSize - chunk->offset < AVI_WINDOW ? avi->fileSize - chunk->offset : AVI_WINDOW;
+    window->used = avi->reads;
+    if (window->size < chunk->size || !ReadAt(avi->file, window->offset, window->data, window->size)) {
+        window->size = 0;
+        return 0;
+    }
+    memcpy(buffer, window->data, chunk->size);
+    return 1;
 }
 
 void AviClose(AviFile *avi)
 {
     if (avi->file)
         fclose(avi->file);
+    free(avi->windows[0].data);
+    free(avi->windows[1].data);
     free(avi->videoChunks);
     free(avi->audioChunks);
     memset(avi, 0, sizeof(*avi));

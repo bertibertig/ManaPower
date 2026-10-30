@@ -12,8 +12,12 @@ outside the repo, which holds the Mac's LAN address and FTP credentials; G3 333 
 FTP root is a separate folder for Mana: never use `powerbook-g3` for Mana
 tests, since that account's root holds JA2's test data. On the Mac,
 RumpusFTP (port 21) and LaunchAPPLServer (TCP, port 1984) must be running.
-The magicmac FTP root is the folder the Mana app runs in; the game data
-folders and `options.cfg` live there, and debug logs are written there.
+LaunchAPPLServer stores the app as `Retro68App` in its own folder, so Mana
+runs from a copy of LaunchAPPLServer inside the magicmac root (set up
+2026-10-30; only one of the two servers can listen on port 1984, so JA2
+tests need JA2's copy running instead). The game data (~750 MB) is
+uploaded there with `python3 tools/upload_bundle.py` (resumes; skips
+names over 31 characters).
 
 ## 0. Is the Mac up?
 

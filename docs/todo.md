@@ -2,19 +2,25 @@
 
 Keep this current: tick items off when done, add what you discover.
 
-## Status (2026-10-29)
+## Status (2026-10-30)
 
 - Phase 0 done; Phase 1 nearly done (open: input, PowerBook test, autotest/
   profiler); Phase 2 started from the main menu's needs.
+- PowerBook (2026-10-30): game data uploaded, the intro plays with sound
+  in sync, 15.5 of 16 fps shown (1529 of 1795 frames over the whole
+  intro); autotest, screenshots and the profiler work on the Mac
+  (tests/autotest/).
 - Running on the host build and QEMU 9.2.2 (not yet on the PowerBook):
   WinMain with the original CD check, intro FMVs (Indeo 4, with sound),
   the sound manager, CD music (track 2, looping), DirectDraw with full-
   screen scaling; a stand-in first screen shows a test picture and plays
   a test sound until the boot screen and main menu are reconstructed.
 - Verified against the original: R250, 16-bit sprite blitter (both asm
-  variants), text drawing (layout, kerning, anti-aliasing), jpeg_read
+  variants), 8-bit blitters with light tables (C, both asm variants,
+  black silhouettes, Sprite_Draw), text drawing (layout, kerning,
+  anti-aliasing), jpeg_read
   (against jpeg.dll), Indeo 4 frames (against FFmpeg).
-- re/symbols/functions.csv: 82 reconstructed, 7 verified.
+- re/symbols/functions.csv: 81 reconstructed, 14 verified.
 - Code: retro68/Chaos (game, 19 files), retro68/Platform (Windows APIs),
   retro68/third_party (sdl2macos9, indeo4, libjpeg). Overview in
   retro68/README.md.
@@ -97,28 +103,39 @@ Done:
 
 Open:
 
-- [ ] PowerBook test of all of the above (`mac-hw-test`): music, sound,
-      intro speed, full-screen scaling; the app data folder: the
-      magicmac FTP root (machine `powerbook-g3-mana`) must be the folder
-      the app reads data from and writes logs to when started via
-      LaunchAPPL (check how JA2 PPC resolves this)
+- [x] PowerBook setup: LaunchAPPLServer copy in the magicmac root (the app
+      runs where the server lives), data via tools/upload_bundle.py
+- [ ] PowerBook test of the rest: CD music and sound effects on the
+      stand-in screen, Intro1, full-screen scaling (display_mode=native)
 - [ ] DirectInput (keyboard/mouse): the window procedure ignores mouse
       messages, input comes from DirectInput (DInputCreate at runtime)
-- [ ] Autotest runner, profiler (`mana_prof.c`), options.cfg reader
-      beyond display_scale
-- [ ] FMV on the PowerBook: frame rate, audio sync, decode and YUV cost
-      (Phase 6 decision: keep native decoding or transcode). QEMU
-      2026-10-29: Indeo 4 decode alone ~70 ms/frame (16 fps needs 62.5),
-      461 of 1795 frames shown, video 15 s behind the audio at the end;
-      if the G3 is too slow too: skip to key frames or transcode
+- [x] Autotest runner (Platform/mana_autotest.c), profiler
+      (Platform/mana_prof.c, -DMANA_PROFILE=ON), screenshots of the game
+      surface; options.cfg autotest/profile_frames/profile_label/
+      display_mode
+- [ ] Autotest screen checks (expect/waitfor) once screens exist;
+      profile_uncapped/skip_intros/show_fps from the mana-profile skill
+- [x] Intro speed (2026-10-30, PowerBook): 15.5 fps shown in the 40 s
+      profile (tests/autotest/intro-perf.txt), 1529/1795 frames over the
+      whole intro. Per shown frame now: Indeo bands ~23 ms (every frame),
+      Haar recomposition + YUV->RGB 22 ms, present 7 ms (CopyBits only),
+      no copies left. Possible next: faster Haar+YUV row kernel (combined
+      tables), the bands decode itself (ivi_decode_blocks, transforms)
+- [ ] Stalls in the first ~10 s of the intro: other processes (Finder
+      after the display switch) take 100-170 ms/s inside WaitNextEvent.
+      Calling it less often (every 6 ticks) made it worse (longer slices);
+      maybe switch the display earlier or let the Finder settle first
 - [ ] DDraw wrapper rest: queued blits (0x00570560-0x00570BC0,
       0x005710C0, 0x00571150), image loaders (0x00570E10-0x00570FE0),
       0x00571240; GetDC/ReleaseDC if the game draws GDI text
 - [ ] Sound manager rest: positional/game functions 0x00555060-
       0x00555E10, 0x00557D00-0x00558DD0, 0x00559680-0x00559CD0 (with
       their callers)
-- [ ] `display_mode=switch` (Display Manager), smoothing filter option;
-      measure the 1024x768 present on the PowerBook (Phase 8)
+- [x] `display_mode=switch` (Display Manager, 640x480 thousands, old mode
+      restored on exit; default in options.cfg since it halves present)
+- [ ] display_mode=switch when the game changes to 800x600; smoothing
+      filter option for native; the Control Strip is hidden in full
+      screen (check that the white bar the user saw is gone)
 - [ ] Hide the Mac arrow cursor in full screen (still visible in QEMU)
 - [ ] HFS 31-character limit: map long game file names (sounds,
       interface pictures, `screen (Battle End - Victory).cfg`); the
@@ -150,10 +167,16 @@ Done:
 
 Next, in order:
 
-- [ ] Effect palettes for paletted sprites (0x005643E0, cfg\tables.cfg
-      "Reducer" STONE/REDTINT/METAL ...) and the 8-bit blitters
-      (0x00564A80, asm 0x00576882/0x005772EA via DAT_006A1AE4,
-      0x00577747 for -0x7F) with oracle tests
+- [x] Light tables of paletted sprites (Sprite_BuildEffects effect 0,
+      Palette_BuildLevels) and the 8-bit blitters (0x00564A80, asm
+      0x00576882/0x005772EA, black 0x00577747, Sprite_Draw 0x00565050);
+      x86-verified (tools/x86oracle/test_sprite_blit8.py)
+- [ ] Reducer effects 1-9 (0x00568770 ... 0x0056D800, cfg\tables.cfg
+      STONE/METAL/REDTINT ...; stub Palette_BuildEffect) and the
+      three-part Sprite_Draw (0x00565630/0x005651D0/0x00565B30, stub
+      Sprite_DrawParts): needed by creatures, not by the menus
+- [ ] Cpu_Detect's other blitter pointers 0x0066671C/0x00666718
+      (asm 0x00577C17/0x00578974, PPro 0x0057810E/0x00578560)
 - [ ] Cursor (0x00499950, cursors.spr/.ani, paletted)
 - [ ] Interface framework: screen cfg reader (Interface/<screen>/screen
       (<name>).cfg: [GLOBALS] BackgroundFile, [TEXTBUTTON_n] Font/Rect1/

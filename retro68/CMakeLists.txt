@@ -7,7 +7,7 @@ set(MANA_CD_DIR "" CACHE PATH "Files of the CD's data track (tools/extract_cd.py
 set(MANA_MUSIC_DIR "" CACHE PATH "Music/TrackNN.aiff and toc.txt (tools/extract_cd.py)")
 set(MANA_LANGUAGE "german" CACHE STRING "Game language (german, english)")
 option(MANA_DEBUG_BUILD "Write ManaPPC-Debug.log" ON)
-option(MANA_PROFILE "Build the frame profiler (Phase 1, not yet)" OFF)
+option(MANA_PROFILE "Build the frame profiler and write MANAPROF.csv" OFF)
 set_property(CACHE MANA_LANGUAGE PROPERTY STRINGS german english)
 
 if(NOT CMAKE_SYSTEM_NAME MATCHES "RetroPPC")
@@ -91,14 +91,15 @@ set(MANA_INCLUDE_OPTIONS
     "-iquote;${CMAKE_CURRENT_SOURCE_DIR}/Chaos"
     "-iquote;${CMAKE_CURRENT_SOURCE_DIR}/Platform"
     "-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/Platform/win32-include")
-set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c PROPERTIES
+set_source_files_properties(${MANA_PLATFORM_SOURCES} Platform/sdl.c Platform/mana_autotest.c Platform/mana_prof.c PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu99;-Wall;-Wextra;-Wno-unused-parameter")
 # The COM interfaces of DirectDraw and AMStream are C++.
 set_source_files_properties(Platform/ddraw.cpp Platform/amstream.cpp Platform/dsound.cpp PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-iquote;${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu++98;-Wall;-Wextra;-Wno-unused-parameter")
-# FFmpeg's Indeo 4 decoder (LGPL 2.1+), unchanged, on its compatibility
-# headers. It mixes int and int32_t pointers, which differ in name only
-# (Retro68's int32_t is long).
+# FFmpeg's Indeo 4 decoder (LGPL 2.1+) on its compatibility headers;
+# changes for the port are marked "Mana PPC" in the sources (profiler
+# zones, speed). It mixes int and int32_t pointers, which differ in name
+# only (Retro68's int32_t is long).
 set(MANA_INDEO4_SOURCES
     third_party/indeo4/indeo4.c third_party/indeo4/ivi.c third_party/indeo4/ivi_dsp.c
     third_party/indeo4/indeo4_api.c third_party/indeo4/compat/ffcompat.c)
@@ -109,7 +110,7 @@ set_source_files_properties(${MANA_LIBJPEG_SOURCES} PROPERTIES
 set_source_files_properties(Platform/jpeg.c PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/libjpeg;-std=gnu99;-Wall")
 set_source_files_properties(${MANA_INDEO4_SOURCES} PROPERTIES
-    COMPILE_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4/compat;-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-std=gnu99;-O3;-w;-Wno-error=incompatible-pointer-types")
+    COMPILE_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4/compat;-I${CMAKE_CURRENT_SOURCE_DIR}/third_party/indeo4;-iquote;${CMAKE_CURRENT_SOURCE_DIR}/Platform;-std=gnu99;-O3;-mcpu=604;-mtune=750;-w;-Wno-error=incompatible-pointer-types")
 # The game is MSVC 6 C++ (Latin-1 strings).
 set_source_files_properties(${MANA_GAME_SOURCES} PROPERTIES
     COMPILE_OPTIONS "${MANA_INCLUDE_OPTIONS};-std=gnu++98;-finput-charset=ISO-8859-1;-Wall;-Wno-unused-parameter;-Wno-stringop-truncation")
@@ -117,6 +118,8 @@ set_source_files_properties(${MANA_GAME_SOURCES} PROPERTIES
 add_application(ManaPPC
     ${MANA_PLATFORM_SOURCES}
     Platform/sdl.c
+    Platform/mana_autotest.c
+    Platform/mana_prof.c
     Platform/sdl2_gl_stub.c
     ${MANA_GAME_SOURCES}
     Platform/mana_mac.r
@@ -127,10 +130,14 @@ set_target_properties(ManaPPC PROPERTIES
     LINK_FLAGS "-Wl,-gc-sections"
 )
 target_link_sdl2_classic(ManaPPC)
-# HideMenuBar/ShowMenuBar (MenusLib, Mac OS 8.5 and later).
-target_link_libraries(ManaPPC MenusLib)
+# HideMenuBar/ShowMenuBar (MenusLib, Mac OS 8.5 and later); the Display
+# Manager for display_mode=switch (DisplayLib).
+target_link_libraries(ManaPPC MenusLib DisplayLib)
 string(TOUPPER "${MANA_LANGUAGE}" MANA_LANGUAGE_UPPER)
 target_compile_definitions(ManaPPC PRIVATE MANA_LANGUAGE_${MANA_LANGUAGE_UPPER}=1)
+if(MANA_PROFILE)
+    target_compile_definitions(ManaPPC PRIVATE MANA_PROFILE=1)
+endif()
 if(MANA_DEBUG_BUILD)
     target_compile_definitions(ManaPPC PRIVATE MANA_DEBUG_BUILD=1)
 endif()

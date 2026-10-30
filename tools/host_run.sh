@@ -47,7 +47,7 @@ for f in "${PLATFORM[@]}" Platform/host.c; do
     case "$f" in
         third_party/libjpeg/*) compile gcc "$f" -m32 -g -O2 -std=gnu99 -w -I"$P/third_party/libjpeg" ;;
         Platform/jpeg.c) compile gcc "$f" "${CFLAGS[@]}" -I"$P/third_party/libjpeg" ;;
-        third_party/indeo4/*) compile gcc "$f" -m32 -g -O2 -std=gnu99 -w -I"$P/third_party/indeo4/compat" -I"$P/third_party/indeo4" ;;
+        third_party/indeo4/*) compile gcc "$f" -m32 -g -O2 -std=gnu99 -w -I"$P/third_party/indeo4/compat" -I"$P/third_party/indeo4" -iquote "$P/Platform" ;;
         *.cpp) compile g++ "$f" "${CXXFLAGS[@]}" -Wextra -iquote "$P/third_party/indeo4" ;;
         *) compile gcc "$f" "${CFLAGS[@]}" ;;
     esac

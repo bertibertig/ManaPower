@@ -233,6 +233,54 @@ void ff_ivi_recompose_haar(const IVIPlaneDesc *plane, uint8_t *dst,
     }// for y
 }
 
+/* Mana PPC: see ivi_dsp.h; the arithmetic is ff_ivi_recompose_haar's. */
+#define IVI_ROWS_MAX_WIDTH 2048
+
+int ff_ivi_recompose_haar_rows(const IVIPlaneDesc *plane, const AVFrame *frame,
+                               const AVCodecContext *avctx)
+{
+    static uint8_t  rows[2][IVI_ROWS_MAX_WIDTH];
+    int             x, y, indx, b0, b1, b2, b3, p0, p1, p2, p3;
+    const short     *b0_ptr, *b1_ptr, *b2_ptr, *b3_ptr;
+    ptrdiff_t       pitch;
+
+    if (plane->width > IVI_ROWS_MAX_WIDTH)
+        return 0;
+    pitch = plane->bands[0].pitch;
+    b0_ptr = plane->bands[0].buf;
+    b1_ptr = plane->bands[1].buf;
+    b2_ptr = plane->bands[2].buf;
+    b3_ptr = plane->bands[3].buf;
+
+    for (y = 0; y < plane->height; y += 2) {
+        for (x = 0, indx = 0; x < plane->width; x += 2, indx++) {
+            b0 = b0_ptr[indx];
+            b1 = b1_ptr[indx];
+            b2 = b2_ptr[indx];
+            b3 = b3_ptr[indx];
+
+            p0 = (b0 + b1 + b2 + b3 + 2) >> 2;
+            p1 = (b0 + b1 - b2 - b3 + 2) >> 2;
+            p2 = (b0 - b1 + b2 - b3 + 2) >> 2;
+            p3 = (b0 - b1 - b2 + b3 + 2) >> 2;
+
+            rows[0][x]     = av_clip_uint8(p0 + 128);
+            rows[0][x + 1] = av_clip_uint8(p1 + 128);
+            rows[1][x]     = av_clip_uint8(p2 + 128);
+            rows[1][x + 1] = av_clip_uint8(p3 + 128);
+        }
+        avctx->row_sink(avctx->row_sink_user, y, rows[0], rows[1],
+                        frame->data[1] + (y >> 2) * frame->linesize[1],
+                        frame->data[2] + (y >> 2) * frame->linesize[2], plane->width);
+
+        b0_ptr += pitch;
+        b1_ptr += pitch;
+        b2_ptr += pitch;
+        b3_ptr += pitch;
+    }
+    return 1;
+}
+
 /** butterfly operation for the inverse Haar transform */
 #define IVI_HAAR_BFLY(s1, s2, o1, o2, t) \
     t  = ((s1) - (s2)) >> 1;\

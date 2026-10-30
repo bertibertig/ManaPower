@@ -18,14 +18,18 @@ description: Measure Mana PPC performance on the real Mac OS 9 PowerBook with th
 
 ## Profiler pieces
 
-- `retro68/mana_prof.c/.h`: compiled in with `-DMANA_PROFILE=ON`; otherwise
-  every call compiles away. Time base = PPC `mftb`, calibrated against
+- `retro68/Platform/mana_prof.c/.h` (from JA2's ja2_prof.c): compiled in
+  with `-DMANA_PROFILE=ON` (`retro68/build-profile`); otherwise every call
+  compiles away. A frame is the time between two pictures shown (the
+  shell's Present), not a main-loop iteration. Time base = PPC `mftb`, calibrated against
   `Microseconds()` at startup (601 falls back to `Microseconds()`).
-- Zones (inclusive, nested zones count inside their caller): `events`,
-  `logic`, `audio`, `video`, `render`, `blit` (format conversion to the
-  window surface + overlays), `present` (`SDL_UpdateWindowSurface` →
-  CopyBits), `decode` (SPR/ANI/JPEG/Indeo), `file` (data reads), `idle`
-  (`SDL_Delay`), plus `frame` (whole main-loop iteration).
+- Zones (inclusive, nested zones count inside their caller): `events`
+  (SDL pump incl. the time WaitNextEvent gives other processes), `logic`
+  (free), `audio` (movie sound feed), `video` (movie YUV->RGB), `render`
+  (scaling/conversion into the window surface), `blit` (DirectDraw
+  Blt/BltFast), `present` (render + SDL update/CopyBits), `decode`
+  (Indeo 4), `file` (AVI reads), `idle` (waiting for a movie frame's
+  time), `movie` (a whole movie Update), plus `frame`.
 - Markers: `MANA_PROF_MARK("name")` at screen transitions (main_menu, realm_map,
   battle, intro). Add one for each new screen.
 - New subsystem? Wrap its per-frame entry in `MANA_PROF_BEGIN/END` with an
@@ -39,9 +43,8 @@ profile_frames=600     # quit cleanly after N frames (0 = until user quits).
                        # Uncapped idle frames now take ~0.1 ms, so prefer
                        # profile_frames=0 with an autotest script that sets
                        # the scene and quits (tests/autotest/menu-idle.txt)
-profile_uncapped=1     # drop the 16 ms SDL_Delay to measure max throughput
 profile_label=menu     # tag stored in the CSV
-skip_intros=1          # for menu/realm scenes
+# not yet implemented: profile_uncapped, skip_intros, show_fps
 ```
 
 ## Workflow
@@ -53,8 +56,8 @@ skip_intros=1          # for menu/realm scenes
    and `/ManaPPC-Debug.log` on the Mac (see `mac-hw-test`).
    Shortcut for steps 2-4: `python3 tools/machw.py autotest
    tests/autotest/menu-idle.txt --build retro68/build-profile --out
-   .hw-out/<scene> --set profile_uncapped=1 --set skip_intros=1
-   --set show_fps=0 --set profile_label=<scene>`.
+   .hw-out/<scene> --set profile_label=<scene>` (scripts in
+   tests/autotest/, e.g. intro-perf.txt).
 3. `execute_binary` with `retro68/build-profile/ManaPPC.bin`. With
    `profile_frames` set the app exits by itself and writes the CSV.
 4. `download_file` `/MANAPROF.csv` → scratchpad, then

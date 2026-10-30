@@ -16,8 +16,18 @@ typedef struct {
     unsigned long size;
 } AviChunk;
 
+/* A window of the file kept in memory (see AviRead). */
+typedef struct {
+    unsigned char *data;
+    unsigned long offset, size;
+    unsigned long used; /* last use, for LRU */
+} AviWindow;
+
 typedef struct {
     FILE *file;
+    unsigned long fileSize;
+    AviWindow windows[2];
+    unsigned long reads;
     unsigned long microsecondsPerFrame;
     /* Video */
     char videoCodec[5];

@@ -9,9 +9,11 @@
  * with every method in the vtable order of the DirectX 6 SDK; the
  * reconstructed code calls them as the original did (p->Blt(...)).
  *
- * Surfaces are blocks of memory, 16 bits per pixel RGB565 (the format a
- * Windows 98 display in "High Color" reported; the game reads the masks
- * with GetPixelFormat and supports 555 too). The primary surface is shown
+ * Surfaces are blocks of memory, 16 bits per pixel: RGB565 (the format a
+ * Windows 98 display in "High Color" reported), or RGB555 when the shell
+ * says the Mac screen is 555 (ManaDDrawSetRGB555), so the present step
+ * only copies. The game reads the masks with GetPixelFormat and draws
+ * either format, as it did on Windows. The primary surface is shown
  * by the shell: every change to it is collected as a dirty rectangle and
  * ManaDDrawPresent hands the pixels to the present hook, which the
  * message pump calls once per pass of the game's main loop. */
@@ -282,7 +284,7 @@ HRESULT WINAPI DirectDrawCreate(GUID *guid,
                                 void *outer);
 
 /* Port side. The shell installs the present hook: pixels of the primary
-   surface (RGB565, pitch in bytes), its size, and the rectangles changed
+   surface (RGB565 or RGB555, see ManaDDrawIsRGB555; pitch in bytes), its size, and the rectangles changed
    since the last present (count 0 with rects NULL: all of it). */
 typedef void (*ManaDDPresentProc)(const unsigned short *pixels, unsigned int pitch, unsigned int width,
                                   unsigned int height, const RECT *rects, unsigned int count);
@@ -291,8 +293,22 @@ extern ManaDDPresentProc gpManaDDPresent;
    mode) reach the shell here. */
 typedef void (*ManaDDModeProc)(unsigned int width, unsigned int height);
 extern ManaDDModeProc gpManaDDSetMode;
+/* Memory for the primary surface from the shell: its window buffer when
+   that has the game's size and pixel format, so presenting needs no copy
+   (NULL: the primary gets memory of its own). */
+typedef void *(*ManaDDPrimaryMemoryProc)(unsigned int width, unsigned int height, unsigned int *pitch);
+extern ManaDDPrimaryMemoryProc gpManaDDPrimaryMemory;
+/* AMStream's movie samples: after the game first copies one unscaled
+   and whole into the primary surface, the sample's memory becomes that
+   region of the primary, so later frames are decoded where they are shown
+   and the game's copy has nothing left to do. */
+void ManaDDrawMarkStreamSample(void *surface); /* an IDirectDrawSurface */
 /* Presents the primary surface's dirty rectangles; called by the pump. */
 void ManaDDrawPresent(void);
+/* The pixel format of all surfaces: set by the shell before the game
+   starts (1 = RGB555, 0 = RGB565). */
+void ManaDDrawSetRGB555(int rgb555);
+int ManaDDrawIsRGB555(void);
 /* The primary surface's pixels (for screenshots); NULL before one exists. */
 const unsigned short *ManaDDrawPrimary(unsigned int *width, unsigned int *height, unsigned int *pitch);
 

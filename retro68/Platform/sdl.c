@@ -9,12 +9,22 @@
  * 800x600 picture; the present step scales it to the screen.
  * options.cfg display_scale=fill (default: full screen, scaled with the
  * aspect kept, nearest neighbour), center (full screen, 1:1 with a black
- * border) or window (a window of the game's size). */
+ * border) or window (a window of the game's size). display_mode=switch
+ * switches the Mac display to the game's 640x480 (thousands of colors)
+ * with the Display Manager instead, so nothing is scaled in software (an
+ * LCD stretches the picture itself); the old mode is restored on exit.
+ *
+ * Test hooks (as in JA2 PPC): options.cfg autotest=<script> runs a script
+ * (mana_autotest.c) from the event pump; profile builds (MANA_PROFILE)
+ * end a profiler frame at every picture shown, profile_frames=N quits
+ * after N frames and profile_label=<tag> names the run in MANAPROF.csv. */
 
 #include <SDL.h>
 #include <stdarg.h>
 /* Toolbox headers before win32.h (ShowWindow etc. clash). */
 #ifdef macintosh
+#include <CodeFragments.h>
+#include <Displays.h>
 #include <Menus.h>
 #endif
 #include <stdio.h>
@@ -23,7 +33,9 @@
 
 #include "win32.h"
 #include "ddraw.h"
+#include "mana_autotest.h"
 #include "mana_platform.h"
+#include "mana_prof.h"
 
 static SDL_Window *gSdlWindow;
 
@@ -34,6 +46,19 @@ enum { SCALE_FILL, SCALE_CENTER, SCALE_WINDOW };
 static int gScaleMode = SCALE_FILL;
 /* Nearest-neighbour maps: window column/row -> game column/row. */
 static unsigned short *gColumnMap, *gRowMap;
+
+/* options.cfg display_mode=switch (see the top). */
+static int gSwitchDisplay;
+
+/* options.cfg test settings. */
+static char gAutotestScript[32];
+static unsigned long gProfileFrames;
+static char gProfileLabel[32] = "run";
+/* Set once the autotest or profiler wants to quit; the game gets WM_CLOSE,
+   and the shell exits by itself if it is still running (the movie loop
+   reads no messages) after QUIT_GRACE_MS. */
+#define QUIT_GRACE_MS 5000
+static Uint32 gQuitRequested;
 
 /* ------------------------------------------------------------------ */
 /* Log                                                                 */
@@ -327,14 +352,37 @@ static void HandleEvent(const SDL_Event *event)
     }
 }
 
+static void RequestQuit(void)
+{
+    if (gQuitRequested != 0) {
+        if (SDL_GetTicks() - gQuitRequested > QUIT_GRACE_MS) {
+            ManaLog("shell: the game did not quit; exiting");
+            ManaPlatformShutdown();
+            exit(0);
+        }
+        return;
+    }
+    gQuitRequested = SDL_GetTicks() | 1;
+    ManaLog("shell: test finished; closing the game");
+    if (ManaMainWindow())
+        PostMessageA(ManaMainWindow(), WM_CLOSE, 0, 0);
+    else
+        PostQuitMessage(0);
+}
+
 static void PumpEvents(BOOL wait)
 {
     SDL_Event event;
 
+    MANA_PROF_BEGIN(MANA_PROF_EVENTS);
+    ManaAutotestStep();
     if (wait && SDL_WaitEventTimeout(&event, 10))
         HandleEvent(&event);
     while (SDL_PollEvent(&event))
         HandleEvent(&event);
+    MANA_PROF_END(MANA_PROF_EVENTS);
+    if (ManaAutotestShouldQuit() || ManaProfShouldQuit())
+        RequestQuit();
 }
 
 /* ------------------------------------------------------------------ */
@@ -356,7 +404,15 @@ static void LoadOptions(void)
         *value++ = 0;
         for (end = value + strlen(value); end > value && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ');)
             *--end = 0;
-        if (strcmp(line, "display_scale") == 0) {
+        if (strcmp(line, "autotest") == 0)
+            snprintf(gAutotestScript, sizeof(gAutotestScript), "%s", value);
+        else if (strcmp(line, "profile_frames") == 0)
+            gProfileFrames = strtoul(value, NULL, 10);
+        else if (strcmp(line, "profile_label") == 0)
+            snprintf(gProfileLabel, sizeof(gProfileLabel), "%s", value);
+        else if (strcmp(line, "display_mode") == 0)
+            gSwitchDisplay = strcmp(value, "switch") == 0;
+        else if (strcmp(line, "display_scale") == 0) {
             if (strcmp(value, "center") == 0)
                 gScaleMode = SCALE_CENTER;
             else if (strcmp(value, "window") == 0)
@@ -367,6 +423,169 @@ static void LoadOptions(void)
     }
     fclose(file);
 }
+
+/* ------------------------------------------------------------------ */
+/* Display mode (Display Manager)                                      */
+
+#ifdef macintosh
+typedef struct {
+    unsigned long width, height;
+    unsigned long mode, depthMode;
+    int found, preferred;
+} ModeSearch;
+
+static VDSwitchInfoRec gSavedMode;
+static int gModeSwitched;
+
+/* A mode of the wanted size with a 16-bit depth; a preferred entry (the
+   list is built preferring stretched and safe modes) wins. */
+static pascal void ModeIterator(void *userData, DMListIndexType index, DMDisplayModeListEntryPtr info)
+{
+    ModeSearch *search = (ModeSearch *)userData;
+    VDResolutionInfoPtr resolution = info->displayModeResolutionInfo;
+    DMDepthInfoBlockPtr depths = info->displayModeDepthBlockInfo;
+    int preferred = (info->displayModeFlags & kDisplayModeListNotPreferredMask) == 0;
+    unsigned long i;
+
+    (void)index;
+    if (resolution == NULL || depths == NULL || info->displayModeSwitchInfo == NULL)
+        return;
+    if (resolution->csHorizontalPixels != search->width || resolution->csVerticalLines != search->height)
+        return;
+    if (search->found && (search->preferred || !preferred))
+        return;
+    for (i = 0; i < depths->depthBlockCount; ++i) {
+        DMDepthInfoPtr depth = &depths->depthVPBlock[i];
+        if (depth->depthVPBlock != NULL && depth->depthSwitchInfo != NULL &&
+            depth->depthVPBlock->vpPixelSize == 16) {
+            search->mode = info->displayModeSwitchInfo->csData;
+            search->depthMode = depth->depthSwitchInfo->csMode;
+            search->found = 1;
+            search->preferred = preferred;
+            return;
+        }
+    }
+}
+
+static void SwitchDisplay(unsigned long width, unsigned long height)
+{
+    GDHandle device = GetMainDevice();
+    DisplayIDType display;
+    DMListIndexType count = 0, index;
+    DMListType list = NULL;
+    DMDisplayModeListIteratorUPP iterator;
+    ModeSearch search;
+    Handle state = NULL;
+    unsigned long depthMode;
+    OSErr error;
+
+    memset(&search, 0, sizeof(search));
+    search.width = width;
+    search.height = height;
+    if (DMGetDisplayIDByGDevice(device, &display, false) != noErr ||
+        DMNewDisplayModeList(display, kDMModeListPreferStretchedModesMask | kDMModeListPreferSafeModesMask, 0,
+                             &count, &list) != noErr) {
+        ManaLog("shell: display mode list not available");
+        return;
+    }
+    iterator = NewDMDisplayModeListIteratorUPP(ModeIterator);
+    for (index = 0; index < count; ++index)
+        DMGetIndexedDisplayModeFromList(list, index, 0, iterator, &search);
+    DisposeDMDisplayModeListIteratorUPP(iterator);
+    DMDisposeList(list);
+    if (!search.found) {
+        ManaLog("shell: no %lux%lu mode in thousands of colors; scaling instead", width, height);
+        return;
+    }
+    memset(&gSavedMode, 0, sizeof(gSavedMode));
+    if (DMGetDisplayMode(device, &gSavedMode) != noErr) {
+        ManaLog("shell: current display mode unknown; not switching");
+        return;
+    }
+    depthMode = search.depthMode;
+    DMBeginConfigureDisplays(&state);
+    error = DMSetDisplayMode(device, search.mode, &depthMode, 0, state);
+    DMEndConfigureDisplays(state);
+    if (error != noErr) {
+        ManaLog("shell: switching to %lux%lu failed (%d)", width, height, (int)error);
+        return;
+    }
+    gModeSwitched = 1;
+    ManaLog("shell: display switched to %lux%lu, mode %lu depth 0x%lx%s", width, height, search.mode,
+            search.depthMode, search.preferred ? "" : " (not preferred)");
+}
+
+static void RestoreDisplay(void)
+{
+    Handle state = NULL;
+    unsigned long depthMode = gSavedMode.csMode;
+
+    if (!gModeSwitched)
+        return;
+    gModeSwitched = 0;
+    DMBeginConfigureDisplays(&state);
+    DMSetDisplayMode(GetMainDevice(), gSavedMode.csData, &depthMode, 0, state);
+    DMEndConfigureDisplays(state);
+}
+#else
+static void SwitchDisplay(unsigned long width, unsigned long height)
+{
+    (void)width;
+    (void)height;
+}
+
+static void RestoreDisplay(void)
+{
+}
+#endif
+
+/* ------------------------------------------------------------------ */
+/* Control Strip                                                       */
+
+#ifdef macintosh
+/* The PowerBook's Control Strip floats above every window, also above the
+   full-screen one; it is hidden while the game runs. ControlStripLib is
+   missing on Macs without the Control Strip, so it is looked up at run
+   time instead of being imported. */
+typedef pascal Boolean (*ControlStripVisibleProc)(void);
+typedef pascal void (*ControlStripShowProc)(Boolean show);
+static ControlStripShowProc gShowControlStrip;
+static int gControlStripHidden;
+
+static void HideControlStrip(void)
+{
+    CFragConnectionID connection;
+    Ptr main = NULL, visible = NULL, show = NULL;
+    Str255 error;
+
+    if (GetSharedLibrary((ConstStr63Param)"\pControlStripLib", kPowerPCCFragArch, kReferenceCFrag, &connection, &main, error) != noErr)
+        return;
+    if (FindSymbol(connection, (ConstStr255Param)"\pSBIsControlStripVisible", &visible, NULL) != noErr ||
+        FindSymbol(connection, (ConstStr255Param)"\pSBShowHideControlStrip", &show, NULL) != noErr)
+        return;
+    gShowControlStrip = (ControlStripShowProc)show;
+    if (((ControlStripVisibleProc)visible)()) {
+        gShowControlStrip(false);
+        gControlStripHidden = 1;
+        ManaLog("shell: Control Strip hidden");
+    }
+}
+
+static void RestoreControlStrip(void)
+{
+    if (gControlStripHidden && gShowControlStrip)
+        gShowControlStrip(true);
+    gControlStripHidden = 0;
+}
+#else
+static void HideControlStrip(void)
+{
+}
+
+static void RestoreControlStrip(void)
+{
+}
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Presentation                                                        */
@@ -418,12 +637,18 @@ static void SetMode(unsigned int width, unsigned int height)
     Layout();
 }
 
-/* Copies game rectangle area (RGB565) scaled into the window surface. */
+/* Copies game rectangle area scaled into the window surface. The game
+   draws RGB555 when the window is RGB555 (ManaDDrawSetRGB555), so that
+   case is a plain copy; otherwise its pixels are RGB565. */
 static void ScaleArea(const unsigned short *pixels, unsigned int pitch, SDL_Surface *window, const SDL_Rect *out)
 {
     int x, y;
     unsigned char *base = (unsigned char *)window->pixels;
     Uint32 format = window->format->format;
+    int bytes = window->format->BytesPerPixel;
+    int same = (format == SDL_PIXELFORMAT_RGB555 && ManaDDrawIsRGB555()) ||
+               (format == SDL_PIXELFORMAT_RGB565 && !ManaDDrawIsRGB555());
+    int unscaled = gOutWidth == gGameWidth;
 
     for (y = out->y; y < out->y + out->h; ++y) {
         const unsigned short *from = (const unsigned short *)((const unsigned char *)pixels +
@@ -431,7 +656,15 @@ static void ScaleArea(const unsigned short *pixels, unsigned int pitch, SDL_Surf
         const unsigned short *columns = gColumnMap - gOutX;
         unsigned char *row = base + y * window->pitch;
 
-        if (format == SDL_PIXELFORMAT_RGB565) {
+        /* Scaled up, several window rows show the same game row. */
+        if (y > out->y && gRowMap[y - gOutY] == gRowMap[y - 1 - gOutY]) {
+            memcpy(row + out->x * bytes, row - window->pitch + out->x * bytes, (size_t)(out->w * bytes));
+            continue;
+        }
+
+        if (same && unscaled) {
+            memcpy(row + out->x * 2, from + (out->x - gOutX), (size_t)out->w * 2);
+        } else if (same) {
             unsigned short *to = (unsigned short *)row;
             for (x = out->x; x < out->x + out->w; ++x)
                 to[x] = from[columns[x]];
@@ -441,7 +674,7 @@ static void ScaleArea(const unsigned short *pixels, unsigned int pitch, SDL_Surf
                 unsigned short p = from[columns[x]];
                 to[x] = (unsigned short)(((p >> 1) & 0x7FE0) | (p & 0x1F));
             }
-        } else if (window->format->BytesPerPixel == 4) {
+        } else if (bytes == 4) {
             Uint32 *to = (Uint32 *)row;
             for (x = out->x; x < out->x + out->w; ++x) {
                 unsigned short p = from[columns[x]];
@@ -471,6 +704,23 @@ static void OutRect(const RECT *rect, SDL_Rect *out)
     out->h = bottom - top;
 }
 
+/* The primary surface in the window buffer itself when nothing has to be
+   scaled or converted (display_mode=switch on a 555 screen): presenting
+   is then only the SDL update. The window surface stays the same while
+   the window keeps its size. */
+static void *PrimaryMemory(unsigned int width, unsigned int height, unsigned int *pitch)
+{
+    SDL_Surface *window = SDL_GetWindowSurface(gSdlWindow);
+
+    if (window == NULL || window->w != (int)width || window->h != (int)height ||
+        gOutWidth != (int)width || gOutHeight != (int)height || gOutX != 0 || gOutY != 0 ||
+        window->format->format != (ManaDDrawIsRGB555() ? SDL_PIXELFORMAT_RGB555 : SDL_PIXELFORMAT_RGB565))
+        return NULL;
+    *pitch = (unsigned int)window->pitch;
+    ManaLog("shell: the primary surface is the window buffer");
+    return window->pixels;
+}
+
 static void Present(const unsigned short *pixels, unsigned int pitch, unsigned int width, unsigned int height,
                     const RECT *rects, unsigned int count)
 {
@@ -481,28 +731,36 @@ static void Present(const unsigned short *pixels, unsigned int pitch, unsigned i
 
     if (window == NULL || gColumnMap == NULL)
         return;
+    MANA_PROF_BEGIN(MANA_PROF_PRESENT);
     if ((int)width != gGameWidth || (int)height != gGameHeight)
         SetMode(width, height);
+    MANA_PROF_BEGIN(MANA_PROF_RENDER);
     if (SDL_MUSTLOCK(window))
         SDL_LockSurface(window);
     if (rects == NULL || count > sizeof(areas) / sizeof(areas[0])) {
         RECT all = {0, 0, (LONG)width, (LONG)height};
         OutRect(&all, &areas[0]);
-        ScaleArea(pixels, pitch, window, &areas[0]);
+        if (pixels != window->pixels)
+            ScaleArea(pixels, pitch, window, &areas[0]);
         used = 1;
     } else {
         for (index = 0; index < count; ++index) {
             OutRect(&rects[index], &areas[used]);
             if (areas[used].w > 0 && areas[used].h > 0) {
-                ScaleArea(pixels, pitch, window, &areas[used]);
+                if (pixels != window->pixels)
+                    ScaleArea(pixels, pitch, window, &areas[used]);
                 ++used;
             }
         }
     }
     if (SDL_MUSTLOCK(window))
         SDL_UnlockSurface(window);
+    MANA_PROF_END(MANA_PROF_RENDER);
     if (used > 0 && SDL_UpdateWindowSurfaceRects(gSdlWindow, areas, used) != 0)
         ManaLog("shell: SDL_UpdateWindowSurfaceRects failed: %s", SDL_GetError());
+    MANA_PROF_END(MANA_PROF_PRESENT);
+    ManaProfFrame();
+    ManaAutotestPresented();
 }
 
 /* ------------------------------------------------------------------ */
@@ -511,8 +769,14 @@ int ManaPlatformInitialize(void)
 {
     SDL_Surface *surface;
 
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0)
+    /* Before SDL_Init, which takes the desktop size. */
+    LoadOptions();
+    if (gSwitchDisplay)
+        SwitchDisplay((unsigned long)gGameWidth, (unsigned long)gGameHeight);
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
+        RestoreDisplay();
         return 0;
+    }
     ManaLog("Mana PPC startup (language %s)",
 #if defined(MANA_LANGUAGE_GERMAN)
             "german"
@@ -520,7 +784,6 @@ int ManaPlatformInitialize(void)
             "english"
 #endif
     );
-    LoadOptions();
     gSdlWindow = SDL_CreateWindow("Mana", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, gGameWidth,
                                   gGameHeight, SDL_WINDOW_SHOWN);
     if (gSdlWindow == NULL) {
@@ -535,10 +798,14 @@ int ManaPlatformInitialize(void)
         /* The full screen window lies under the menu bar otherwise. */
         HideMenuBar();
 #endif
+        HideControlStrip();
     }
     surface = SDL_GetWindowSurface(gSdlWindow);
-    if (surface != NULL)
+    if (surface != NULL) {
         ManaLog("shell: window surface format %s", SDL_GetPixelFormatName(surface->format->format));
+        /* The game draws the screen's own format, so presenting copies. */
+        ManaDDrawSetRGB555(surface->format->format == SDL_PIXELFORMAT_RGB555);
+    }
     Layout();
     /* The game draws its own mouse cursor. */
     SDL_ShowCursor(SDL_DISABLE);
@@ -546,11 +813,20 @@ int ManaPlatformInitialize(void)
     gpManaPumpEvents = PumpEvents;
     gpManaDDPresent = Present;
     gpManaDDSetMode = SetMode;
+    gpManaDDPrimaryMemory = PrimaryMemory;
+    ManaProfInit(gProfileFrames, gProfileLabel);
+    ManaAutotestInit(gAutotestScript);
     return 1;
 }
 
 void ManaPlatformShutdown(void)
 {
+    ManaAutotestShutdown();
+    ManaProfShutdown();
+    ManaPcmClose();
+    ManaMciShutdown();
+    ManaDSoundShutdown();
+    RestoreControlStrip();
 #ifdef macintosh
     ShowMenuBar();
 #endif
@@ -558,6 +834,7 @@ void ManaPlatformShutdown(void)
         SDL_DestroyWindow(gSdlWindow);
     gSdlWindow = NULL;
     SDL_Quit();
+    RestoreDisplay();
 }
 
 int main(int argc, char *argv[])

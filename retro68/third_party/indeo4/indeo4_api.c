@@ -32,8 +32,8 @@ Indeo4 *indeo4_open(void)
     return decoder;
 }
 
-int indeo4_decode(Indeo4 *decoder, const uint8_t *data, int size, const uint8_t *planes[3], int pitches[3],
-                  int *width, int *height)
+int indeo4_decode(Indeo4 *decoder, const uint8_t *data, int size, int skipOutput, const uint8_t *planes[3],
+                  int pitches[3], int *width, int *height)
 {
     AVPacket packet;
     int got = 0, result, i;
@@ -51,20 +51,34 @@ int indeo4_decode(Indeo4 *decoder, const uint8_t *data, int size, const uint8_t 
     memset(decoder->packet + size, 0, PADDING);
     packet.data = decoder->packet;
     packet.size = size;
-    /* FFmpeg hands the decoder an empty frame each time. */
-    av_frame_unref(decoder->frame);
+    /* FFmpeg hands the decoder an empty frame each time; the port keeps
+       the frame and its buffer (ff_get_buffer reuses it), which saves an
+       allocation of the whole picture per frame. */
+    decoder->context.skip_output = skipOutput;
     result = ff_indeo4_decoder.decode(&decoder->context, decoder->frame, &got, &packet);
     if (result < 0)
         return result;
     if (!got)
         return 0;
+    if (skipOutput)
+        return 1;
+    /* A delayed frame decoded while its output was skipped has no picture. */
+    if (decoder->frame->data[1] == NULL)
+        return 0;
     for (i = 0; i < 3; ++i) {
         planes[i] = decoder->frame->data[i];
         pitches[i] = decoder->frame->linesize[i];
     }
+
     *width = decoder->context.width;
     *height = decoder->context.height;
     return 1;
+}
+
+void indeo4_set_row_output(Indeo4 *decoder, Indeo4RowProc rows, void *user)
+{
+    decoder->context.row_sink = rows;
+    decoder->context.row_sink_user = user;
 }
 
 void indeo4_close(Indeo4 *decoder)

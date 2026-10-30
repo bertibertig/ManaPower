@@ -374,3 +374,96 @@ WinMain 0x004D9BF0 and the CD player open 0x0047B320)
   every thread; with Unicorn's 64-bit default the anti-aliased glyph
   blends differed in single pixels. MSVC code with x87 arithmetic is
   reproduced exactly by double arithmetic in the same order.
+
+## 2026-10-30 — Paletted sprites, light tables, first PowerBook run
+
+- Paletted sprites carry one table list per palette (sprite +0x10..+0x1C).
+  Each node: next pointer, shift, middle index n, then 2n+1 tables of 256
+  native 16-bit colors (n dark levels, the palette, n bright levels; no
+  bright levels when n == levels - 2). Sprite_Load builds effect 0 (the
+  light levels, Palette_BuildLevels); effects 1-9 (the cfg\tables.cfg
+  Reducers: STONE, METAL, REDTINT, ...) are appended later by creature
+  code (callers 0x00535610, 0x00469390, 0x005356A0, 0x00493BC0,
+  0x004F5210). The allocation is 4 bytes larger than the tables; those
+  bytes stay uninitialized.
+- Light level L selects table n + (L >> shift), with negative results
+  moved one towards the middle (a quirk shared by the C and asm
+  blitters). Level -0x7F draws black silhouettes (asm 0x00577747, which
+  gives up on horizontally clipped frames and leaves them to the C
+  blitter).
+- Blitter choice (Cpu_Detect, 0x0047D300): family 6 takes the Pentium Pro
+  twins (16-bit 0x00578D88, 8-bit 0x005772EA, plus 0x0057810E/0x00578560
+  in 0x0066671C/0x00666718), others 0x00579156/0x00576882/0x00577C17/
+  0x00578974; 0x006BEBE0 == 1 forces the C 8-bit blitter 0x00564A80. The
+  C blitter clips differently (rejects off-target frames, returns status
+  3/4/5, and skips clipped frames when 0x006BEC10 is set); the asm ones
+  always return 0. Sprite_Draw also draws the frame at +m_nNext (in the
+  creature sheets always the following frame).
+- The asm 8-bit blitters keep the frame width in the upper bytes of the
+  run-count register; frames 256 or more wide would break them. No
+  paletted frame in the game data is that wide (max 125 px).
+- All of it is byte-identical in the oracle (test_sprite_blit8.py) for
+  2/8/16 levels, RGB565 and RGB555, both CPU variants; this also checks
+  Palette_BuildLevels' dark levels, which were open. oracle.py can now
+  stub functions (malloc as a bump allocator).
+- PowerBook (2026-10-30): the debug build starts on Mac OS 9.2.2 (window
+  1024x768, RGB555 surface, WinMain up to the config/CD phase) and ends
+  with "Invalid String" since no game data is there. LaunchAPPLServer
+  stores every app as `Retro68App` in its own folder, which is the FTP
+  root of JA2's account `powerbook-g3`, not magicmac's; the app's default
+  directory (Mana's virtual root) and its log are therefore there.
+
+## 2026-10-30 — Intro on the PowerBook, test tooling
+
+- Movie sound was garbled because pcm.c cut every AVI audio chunk to its
+  32 KB buffer size; the intro's chunks are 64 KB (half the sound lost).
+  Chunks now span several buffers (12 x 32 KB ring).
+- Profile of the intro (G3 333, 1024x768 scaled, before the fixes): 7.7
+  fps; present 46 ms (our scaler + a full-screen CopyBits: the SDL
+  backend ignored dirty rects in full screen), AVI reads 22-40 ms
+  (audio fed seconds ahead made the disk seek between the streams, and
+  newlib's buffered fread reads 1 KB per call: 300 ms per 256 KB),
+  decode 31 ms, YUV 12.6 ms, Blt 10.8 ms.
+- After: two 256 KB AVI read windows (one per stream) read unbuffered;
+  SDL patch 0002 copies only dirty rects; display_mode=switch (Display
+  Manager, 640x480 thousands, LCD stretches) halves present to 16 ms;
+  late frames are decoded and skipped inside Update instead of being
+  copied and presented unchanged. Result: 1795 frames in 112.25 s, 1030
+  shown, sound in sync.
+- Copies are bus-bound on the Lombard (~120 MB/s read+write); copying
+  through FPU registers gave nothing. -mcpu=604 -mtune=750 for the
+  Indeo decoder gave nothing measurable (kept, harmless for 604/G3).
+- WaitNextEvent hands other processes 2-500 ms slices; right after a
+  display switch the Finder takes up to 170 ms/s for ~10 s. Calling WNE
+  every 6 ticks instead of 2 made the slices longer and the total worse.
+- LaunchAPPLServer runs apps as `Retro68App` in its own folder; Mana uses
+  its own copy of the server in the magicmac FTP root.
+
+## 2026-10-30 — Intro at full speed: zero-copy movie path
+
+Measured with tests/autotest/intro-perf.txt (40 s of Intro0, profile
+build, PowerBook G3, display_mode=switch), pictures shown per second:
+
+| Step | shown/s | what changed |
+|---|---|---|
+| start of the round | 10.7 | (skip late frames, AVI windows, display switch) |
+| game draws RGB555 on a 555 screen | ~10 | present copies instead of converting (render 9.6 -> 7.7 ms) |
+| decoder skips picture output of late frames | 11.5 | output (buffer + plane copies) 10 ms only for shown frames |
+| Haar luma rows converted to RGB as they are recomposed | 12.8 | no luma plane in memory; output+YUV 24 -> 21 ms |
+| primary surface = SDL window buffer | 14.3 | present 14.8 -> 7 ms (CopyBits only) |
+| movie sample decoded inside the primary | 15.5 | the game's Blt copies a region onto itself and is skipped (7.3 ms) |
+
+- All game movies are Haar-coded ("scalable", 4 luma bands); FFmpeg's
+  ff_ivi_recompose_haar is fused with the YUV conversion via a row
+  callback (ff_ivi_recompose_haar_rows). The decoder's output is
+  unchanged: tools/indeo4check.c shows all frames of the five movies
+  identical with and without row output and skipped frames, and Greek.avi
+  identical to ffmpeg -pix_fmt yuv410p.
+- The decoder's API wrapper freed the frame buffer every frame (so a
+  300 KB malloc per frame); it now keeps it.
+- The software DirectDraw reports the screen's format (555 on the
+  PowerBook in thousands of colours); the game handles 555 as on Windows
+  (sprite conversion, font masks, jpeg_read flag).
+- The whole intro under the autotest is a little slower (13.6 fps): the
+  harness downloads MANAAUTOTEST.log every 10 s, and RumpusFTP's work
+  shows up in the events zone (100-230 ms/s).

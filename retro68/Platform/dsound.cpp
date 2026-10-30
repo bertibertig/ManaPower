@@ -325,6 +325,21 @@ static Channel *TakeChannel(SoundBuffer *owner)
 
 #endif
 
+// The shell's shutdown: the channels must not outlive the application
+// (their callbacks point into its code).
+extern "C" void ManaDSoundShutdown(void)
+{
+#ifdef macintosh
+    for (int i = 0; i < MAX_CHANNELS; i++) {
+        Channel *slot = &s_aChannels[i];
+        if (slot->channel != NULL)
+            SndDisposeChannel(slot->channel, true);
+        slot->channel = NULL;
+        slot->owner = NULL;
+    }
+#endif
+}
+
 void SoundBuffer::ApplyVolume()
 {
 #ifdef macintosh

@@ -1,5 +1,5 @@
 // Mana PPC: software DirectDraw (see ddraw.h). One DirectDraw object; all
-// surfaces in memory as RGB565. Semantics follow DirectX 6 as the game
+// surfaces in memory as RGB565 or RGB555 (the Mac screen's format). Semantics follow DirectX 6 as the game
 // uses it: Blt with colour fill, source colour key and (nearest) stretch,
 // BltFast, Lock/Unlock, colour keys, clippers, palettes (kept, not used
 // for 16-bit surfaces). Destination rectangles are clipped to the surface;
@@ -12,6 +12,7 @@
 
 #include "ddraw.h"
 #include "mana_platform.h"
+#include "mana_prof.h"
 
 extern "C" void ManaSetScreenSize(unsigned int width, unsigned int height);
 
@@ -23,6 +24,18 @@ const IID IID_IDirectDrawSurface2 = {0x57805885, 0x6EEC, 0x11CF, {0x94, 0x41, 0x
 
 ManaDDPresentProc gpManaDDPresent;
 ManaDDModeProc gpManaDDSetMode;
+ManaDDPrimaryMemoryProc gpManaDDPrimaryMemory;
+static bool s_bRGB555;
+
+extern "C" void ManaDDrawSetRGB555(int rgb555)
+{
+    s_bRGB555 = rgb555 != 0;
+}
+
+extern "C" int ManaDDrawIsRGB555(void)
+{
+    return s_bRGB555;
+}
 
 static bool SameIID(REFIID a, const IID &b)
 {
@@ -45,6 +58,7 @@ static bool SameIID(REFIID a, const IID &b)
 
 class Surface;
 static Surface *s_pPrimary;
+static Surface *s_pShownSample; // the stream sample whose memory is in the primary
 static RECT s_aDirty[MAX_DIRTY];
 static unsigned s_nDirty;
 static bool s_bAllDirty;
@@ -133,10 +147,23 @@ class Surface : public IDirectDrawSurface
 public:
     Surface(DWORD width, DWORD height, DWORD caps)
         : m_nRefs(1), m_nWidth(width), m_nHeight(height), m_nCaps(caps), m_bHasKey(false),
-          m_pClipper(NULL), m_pPalette(NULL)
+          m_bExternal(false), m_bStreamSample(false), m_pClipper(NULL), m_pPalette(NULL)
     {
-        m_nPitch = (width * 2 + 3) & ~3UL;
-        m_pPixels = (unsigned char *)calloc(m_nPitch, height ? height : 1);
+        unsigned int pitch;
+        void *shared = (caps & DDSCAPS_PRIMARYSURFACE) && gpManaDDPrimaryMemory
+                           ? gpManaDDPrimaryMemory(width, height, &pitch)
+                           : NULL;
+        if (shared != NULL) {
+            // The shell's window buffer (see ddraw.h); a new primary is
+            // cleared as calloc would.
+            m_nPitch = pitch;
+            m_pPixels = (unsigned char *)shared;
+            m_bExternal = true;
+            memset(m_pPixels, 0, (size_t)m_nPitch * height);
+        } else {
+            m_nPitch = (width * 2 + 3) & ~3UL;
+            m_pPixels = (unsigned char *)calloc(m_nPitch, height ? height : 1);
+        }
         m_Key.dwColorSpaceLowValue = m_Key.dwColorSpaceHighValue = 0;
     }
     virtual ~Surface() { Destroy(); }
@@ -168,15 +195,37 @@ public:
             Destroy();
         return refs;
     }
+    // A stream sample's memory becomes the region of the primary at (x, y).
+    void ShowIn(Surface *primary, LONG x, LONG y)
+    {
+        if (!m_bExternal)
+            free(m_pPixels);
+        m_pPixels = (unsigned char *)primary->Row(y) + x * 2;
+        m_nPitch = primary->m_nPitch;
+        m_bExternal = true;
+        s_pShownSample = this;
+    }
     void Destroy()
     {
-        if (s_pPrimary == this)
+        if (s_pShownSample == this)
+            s_pShownSample = NULL;
+        if (s_pPrimary == this) {
             s_pPrimary = NULL;
+            // A sample still showing in it gets memory of its own again.
+            if (s_pShownSample != NULL) {
+                Surface *sample = s_pShownSample;
+                sample->m_nPitch = (sample->m_nWidth * 2 + 3) & ~3UL;
+                sample->m_pPixels = (unsigned char *)calloc(sample->m_nPitch, sample->m_nHeight);
+                sample->m_bExternal = false;
+                s_pShownSample = NULL;
+            }
+        }
         if (m_pClipper)
             m_pClipper->Release();
         if (m_pPalette)
             m_pPalette->Release();
-        free(m_pPixels);
+        if (!m_bExternal)
+            free(m_pPixels);
         m_pClipper = NULL;
         m_pPalette = NULL;
         m_pPixels = NULL;
@@ -230,8 +279,8 @@ public:
         format->dwSize = sizeof(*format);
         format->dwFlags = DDPF_RGB;
         format->dwRGBBitCount = 16;
-        format->dwRBitMask = 0xF800;
-        format->dwGBitMask = 0x07E0;
+        format->dwRBitMask = s_bRGB555 ? 0x7C00 : 0xF800;
+        format->dwGBitMask = s_bRGB555 ? 0x03E0 : 0x07E0;
         format->dwBBitMask = 0x001F;
         return DD_OK;
     }
@@ -314,6 +363,8 @@ public:
     DWORD m_nWidth, m_nHeight, m_nPitch, m_nCaps;
     unsigned char *m_pPixels;
     bool m_bHasKey;
+    bool m_bExternal;     // m_pPixels belong to someone else (shell, primary)
+    bool m_bStreamSample; // a movie sample (ManaDDrawMarkStreamSample)
     DDCOLORKEY m_Key;
     IDirectDrawClipper *m_pClipper;
     IDirectDrawPalette *m_pPalette;
@@ -353,6 +404,10 @@ static void Copy(Surface *dest, const RECT &d, Surface *source, const RECT &s, b
     // Overlapping copies inside one surface go bottom-up where needed.
     bool upward = dest == source && d.top > s.top;
 
+    // A stream sample copied to where it already lies (ShowIn).
+    if (!key && sameScale && dest != source && dest->m_nPitch == source->m_nPitch &&
+        dest->Row(d.top) + d.left == source->Row(s.top) + s.left)
+        return;
     for (LONG i = 0; i < height; i++) {
         LONG row = upward ? height - 1 - i : i;
         unsigned short *to = dest->Row(d.top + row) + d.left;
@@ -380,6 +435,7 @@ static void Copy(Surface *dest, const RECT &d, Surface *source, const RECT &s, b
 
 HRESULT Surface::Blt(LPRECT destRect, IDirectDrawSurface2 *source, LPRECT sourceRect, DWORD flags, LPDDBLTFX fx)
 {
+    ManaProfScope zone(MANA_PROF_BLIT);
     RECT d, s;
 
     if (destRect) {
@@ -420,6 +476,12 @@ HRESULT Surface::Blt(LPRECT destRect, IDirectDrawSurface2 *source, LPRECT source
         if (!ClipCopy(this, d, s, scaled))
             return DD_OK;
         Copy(this, d, from, s, (flags & DDBLT_KEYSRC) && from->m_bHasKey);
+        // A whole movie sample shown unscaled: from now on it is decoded
+        // in place (see ManaDDrawMarkStreamSample).
+        if (from->m_bStreamSample && !from->m_bExternal && IsPrimary() && !scaled && s.left == 0 && s.top == 0 &&
+            s.right == (LONG)from->m_nWidth && s.bottom == (LONG)from->m_nHeight &&
+            d.right - d.left == s.right && d.bottom - d.top == s.bottom)
+            from->ShowIn(this, d.left, d.top);
     }
     if (IsPrimary())
         AddDirty(d);
@@ -428,6 +490,7 @@ HRESULT Surface::Blt(LPRECT destRect, IDirectDrawSurface2 *source, LPRECT source
 
 HRESULT Surface::BltFast(DWORD x, DWORD y, IDirectDrawSurface2 *source, LPRECT sourceRect, DWORD flags)
 {
+    ManaProfScope zone(MANA_PROF_BLIT);
     Surface *from = static_cast<Surface *>(source);
     RECT d, s;
 
@@ -609,6 +672,11 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **directDraw,
     (void)outer;
     *directDraw = new DirectDraw;
     return DD_OK;
+}
+
+extern "C" void ManaDDrawMarkStreamSample(void *surface)
+{
+    static_cast<Surface *>(static_cast<IDirectDrawSurface *>(surface))->m_bStreamSample = true;
 }
 
 extern "C" void ManaDDrawPresent(void)

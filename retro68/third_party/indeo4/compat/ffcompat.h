@@ -80,6 +80,15 @@ typedef struct AVCodecContext {
     enum AVCodecID codec_id;
     int64_t max_pixels;
     int has_b_frames;
+    /* Mana PPC: decode the bands (the reference for the next frames) but
+       leave out the picture output (frames the player skips). */
+    int skip_output;
+    /* Mana PPC: when set, an Indeo 4 Haar luma plane is not written to the
+       frame; each pair of rows (y, y + 1) goes to row_sink with the chroma
+       rows of y >> 2 (frame->data[1], [2] are output before). */
+    void (*row_sink)(void *user, int y, const uint8_t *row0, const uint8_t *row1, const uint8_t *cb,
+                     const uint8_t *cr, int width);
+    void *row_sink_user;
 } AVCodecContext;
 
 typedef struct AVPacket {

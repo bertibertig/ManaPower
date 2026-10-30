@@ -66,6 +66,12 @@ FILE *ManaFOpen(const char *windowsPath, const char *mode);
    game's _access/_stat checks). */
 long ManaFileSize(const char *windowsPath);
 
+/* Audio teardown for the shell's shutdown (dsound.cpp, mci_cdaudio.c,
+   pcm.c): Sound Manager channels must not outlive the application. */
+void ManaDSoundShutdown(void);
+void ManaMciShutdown(void);
+void ManaPcmClose(void);
+
 /* Shell (sdl.c / host.c). */
 int ManaPlatformInitialize(void);
 void ManaPlatformShutdown(void);

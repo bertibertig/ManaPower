@@ -1,0 +1,25 @@
+# The first intro movie (FMV/Intro0.avi, 1795 frames at 16 fps = 112 s):
+# screenshots along the way and profiler markers; compare the shots with
+# winref at the same times. Then Escape skips the rest of the intros.
+#   python3 tools/machw.py autotest tests/autotest/intro.txt \
+#       --build retro68/build-profile --out .hw-out/intro --set profile_label=intro
+timeout 240
+mark intro
+wait 10000
+shot intro-10s
+wait 20000
+shot intro-30s
+mark intro-30s
+wait 30000
+shot intro-60s
+mark intro-60s
+wait 30000
+shot intro-90s
+wait 28000
+mark intro-end
+key Escape
+wait 3000
+key Escape
+wait 5000
+shot after-intro
+quit

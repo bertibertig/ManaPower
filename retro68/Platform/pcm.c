@@ -13,7 +13,8 @@
 #include "amstream.h"
 #include "mana_platform.h"
 
-#define PCM_BUFFERS 8
+/* 12 x 32 KB = 4.5 s of 22 kHz stereo. */
+#define PCM_BUFFERS 12
 #define PCM_CHUNK (32 * 1024)
 
 #ifdef macintosh
@@ -58,19 +59,12 @@ int ManaPcmOpen(int rate, int channels)
     return 1;
 }
 
-int ManaPcmQueue(const void *samples, unsigned long bytes)
+/* Queues bytes [0, bytes) into one buffer of the ring. */
+static void QueueSlot(int slot, const unsigned char *from, unsigned long bytes)
 {
-    const unsigned char *from = (const unsigned char *)samples;
-    int slot = gNext;
     unsigned long index;
     SndCommand command;
 
-    if (gChannel == NULL)
-        return 1;
-    if (gBusy[slot])
-        return 0;
-    if (bytes > PCM_CHUNK)
-        bytes = PCM_CHUNK;
     for (index = 0; index + 1 < bytes; index += 2) {
         gBuffer[slot][index] = from[index + 1];
         gBuffer[slot][index + 1] = from[index];
@@ -92,7 +86,29 @@ int ManaPcmQueue(const void *samples, unsigned long bytes)
     command.param1 = (short)slot;
     command.param2 = PCM_CALLBACK_TAG;
     SndDoCommand(gChannel, &command, true);
-    gNext = (slot + 1) % PCM_BUFFERS;
+}
+
+/* A chunk larger than one buffer (the intro's are 64 KB) goes into
+   several; it is taken only when all of them are free. */
+int ManaPcmQueue(const void *samples, unsigned long bytes)
+{
+    const unsigned char *from = (const unsigned char *)samples;
+    unsigned long pieces = (bytes + PCM_CHUNK - 1) / PCM_CHUNK, piece;
+
+    if (gChannel == NULL)
+        return 1;
+    if (pieces > PCM_BUFFERS) {
+        ManaLog("pcm: %lu-byte chunk does not fit the ring; dropped", bytes);
+        return 1;
+    }
+    for (piece = 0; piece < pieces; ++piece)
+        if (gBusy[(gNext + piece) % PCM_BUFFERS])
+            return 0;
+    for (piece = 0; piece < pieces; ++piece) {
+        unsigned long size = bytes - piece * PCM_CHUNK < PCM_CHUNK ? bytes - piece * PCM_CHUNK : PCM_CHUNK;
+        QueueSlot(gNext, from + piece * PCM_CHUNK, size);
+        gNext = (gNext + 1) % PCM_BUFFERS;
+    }
     return 1;
 }
 

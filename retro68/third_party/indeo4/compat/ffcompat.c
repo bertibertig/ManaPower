@@ -85,6 +85,8 @@ void av_frame_free(AVFrame **frame)
 
 void av_frame_move_ref(AVFrame *dst, AVFrame *src)
 {
+    if (dst->buffer != src->buffer)
+        free(dst->buffer);
     *dst = *src;
     memset(src, 0, sizeof(*src));
 }

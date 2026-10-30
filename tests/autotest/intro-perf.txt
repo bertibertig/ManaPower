@@ -1,0 +1,10 @@
+# Performance of the first intro movie (FMV/Intro0.avi, 16 fps): 40 s of
+# playback, nothing else. Profile build:
+#   python3 tools/machw.py autotest tests/autotest/intro-perf.txt \
+#       --build retro68/build-profile --out .hw-out/intro-perf --set profile_label=<tag>
+timeout 120
+mark intro
+wait 40000
+mark intro-40s
+shot intro-40s
+quit

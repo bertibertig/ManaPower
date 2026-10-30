@@ -55,6 +55,14 @@ void ff_ivi_recompose_haar(const IVIPlaneDesc *plane, uint8_t *dst,
                            const ptrdiff_t dst_pitch);
 
 /**
+ *  Mana PPC: ff_ivi_recompose_haar for two rows at a time, handed to
+ *  avctx->row_sink with the chroma rows of frame->data[1], [2] (so the luma
+ *  plane is never stored). Returns 0 when width exceeds its row buffers.
+ */
+int ff_ivi_recompose_haar_rows(const IVIPlaneDesc *plane, const AVFrame *frame,
+                               const AVCodecContext *avctx);
+
+/**
  *  two-dimensional inverse Haar 8x8 transform for Indeo 4
  *
  *  @param[in]  in        pointer to the vector of transform coefficients

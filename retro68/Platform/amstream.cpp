@@ -1,7 +1,7 @@
 // Mana PPC: DirectShow multimedia streaming (AMStream) for the game's
 // movies (see amstream.h). One file is played at a time: the AVI is read
 // with avi.c, the IV41 video decoded with FFmpeg's Indeo 4 decoder
-// (third_party/indeo4), converted from YUV 4:1:0 to the RGB565 sample
+// (third_party/indeo4), converted from YUV 4:1:0 to the RGB565/555 sample
 // surface, and the PCM audio fed to ManaPcm*. Update() returns each frame
 // at its time from SetState(STREAMSTATE_RUN) on, as the synchronous
 // IDirectDrawStreamSample::Update did; a decoder error keeps the last
@@ -14,6 +14,7 @@
 #include "avi.h"
 #include "indeo4_api.h"
 #include "mana_platform.h"
+#include "mana_prof.h"
 
 const CLSID CLSID_AMMultiMediaStream = {0x49C47CE5, 0x9BA4, 0x11D0, {0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45}};
 const IID IID_IAMMultiMediaStream = {0xBEBE595C, 0x9A6F, 0x11D0, {0x8F, 0xDE, 0x00, 0xC0, 0x4F, 0xD9, 0x18, 0x9D}};
@@ -27,7 +28,7 @@ static bool SameGUID(const GUID *a, const GUID &b)
 }
 
 // ---------------------------------------------------------------------------
-// YUV 4:1:0 -> RGB565 (ITU-R BT.601, video range)
+// YUV 4:1:0 -> RGB565 or RGB555 (ITU-R BT.601, video range)
 
 static int s_aY[256], s_aRV[256], s_aGU[256], s_aGV[256], s_aBU[256];
 static unsigned char s_aClamp[1024];
@@ -51,26 +52,50 @@ static void InitTables()
     s_bTables = true;
 }
 
+static void ConvertRow(const unsigned char *luma, const unsigned char *cb, const unsigned char *cr, int width,
+                       unsigned short *to)
+{
+    const unsigned char *clamp = s_aClamp + 384;
+    int redShift = ManaDDrawIsRGB555() ? 10 : 11, greenShift = ManaDDrawIsRGB555() ? 3 : 2;
+    for (int x = 0; x < width; x += 4) {
+        int u = cb[x >> 2], v = cr[x >> 2];
+        int rv = s_aRV[v], g = s_aGU[u] + s_aGV[v], bu = s_aBU[u];
+        int end = width - x < 4 ? width - x : 4;
+        for (int i = 0; i < end; i++) {
+            int l = s_aY[luma[x + i]];
+            to[x + i] = (unsigned short)((clamp[l + rv] >> 3) << redShift | (clamp[l - g] >> greenShift) << 5 |
+                                         clamp[l + bu] >> 3);
+        }
+    }
+}
+
 static void ConvertFrame(const unsigned char *const planes[3], const int pitches[3], int width, int height,
                          unsigned char *pixels, long pitch)
 {
-    const unsigned char *clamp = s_aClamp + 384;
-    for (int y = 0; y < height; y++) {
-        const unsigned char *luma = planes[0] + y * pitches[0];
-        const unsigned char *cb = planes[1] + (y >> 2) * pitches[1];
-        const unsigned char *cr = planes[2] + (y >> 2) * pitches[2];
-        unsigned short *to = (unsigned short *)(pixels + y * pitch);
-        for (int x = 0; x < width; x += 4) {
-            int u = cb[x >> 2], v = cr[x >> 2];
-            int rv = s_aRV[v], g = s_aGU[u] + s_aGV[v], bu = s_aBU[u];
-            int end = width - x < 4 ? width - x : 4;
-            for (int i = 0; i < end; i++) {
-                int l = s_aY[luma[x + i]];
-                to[x + i] = (unsigned short)((clamp[l + rv] >> 3) << 11 | (clamp[l - g] >> 2) << 5 |
-                                             clamp[l + bu] >> 3);
-            }
-        }
-    }
+    for (int y = 0; y < height; y++)
+        ConvertRow(planes[0] + y * pitches[0], planes[1] + (y >> 2) * pitches[1], planes[2] + (y >> 2) * pitches[2],
+                   width, (unsigned short *)(pixels + y * pitch));
+}
+
+// The locked sample surface the decoder's luma rows are converted into
+// while it recomposes them (indeo4_set_row_output): the Y plane of the
+// Haar-coded movies never goes to memory.
+struct RowTarget {
+    unsigned char *pixels;
+    long pitch;
+    int width, height;
+};
+
+static void ConvertRows(void *user, int y, const uint8_t *row0, const uint8_t *row1, const uint8_t *cb,
+                        const uint8_t *cr, int width)
+{
+    const RowTarget *target = (const RowTarget *)user;
+    if (width > target->width)
+        width = target->width;
+    if (y < target->height)
+        ConvertRow(row0, cb, cr, width, (unsigned short *)(target->pixels + y * target->pitch));
+    if (y + 1 < target->height)
+        ConvertRow(row1, cb, cr, width, (unsigned short *)(target->pixels + (y + 1) * target->pitch));
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +215,7 @@ class MultiMediaStream : public RefCounted<IAMMultiMediaStream>
 public:
     MultiMediaStream()
         : m_pVideo(NULL), m_pAudio(NULL), m_bOpen(false), m_bRunning(false), m_pDecoder(NULL), m_pChunk(NULL),
-          m_nChunkSize(0), m_nNextFrame(0), m_nNextAudio(0), m_nShown(0), m_bAudio(false), m_bHaveFrame(false)
+          m_nChunkSize(0), m_nNextFrame(0), m_nNextAudio(0), m_nShown(0), m_nSkipped(0), m_bAudio(false), m_bHaveFrame(false)
     {
         memset(&m_Avi, 0, sizeof(m_Avi));
     }
@@ -316,8 +341,8 @@ public:
     {
         Stop();
         if (m_bOpen) {
-            ManaLog("amstream: %d of %d frames read, %d shown, %lu ms", m_nNextFrame, m_Avi.videoChunkCount,
-                    m_nShown, (unsigned long)(GetTickCount() - m_nStartTick));
+            ManaLog("amstream: %d of %d frames read, %d shown, %d skipped late, %lu ms", m_nNextFrame,
+                    m_Avi.videoChunkCount, m_nShown, m_nSkipped, (unsigned long)(GetTickCount() - m_nStartTick));
             indeo4_close(m_pDecoder);
             AviClose(&m_Avi);
         }
@@ -339,60 +364,99 @@ public:
                 return false;
             }
         }
-        return chunk.size == 0 || AviRead(&m_Avi, &chunk, m_pChunk);
+        MANA_PROF_BEGIN(MANA_PROF_FILE);
+        bool ok = chunk.size == 0 || AviRead(&m_Avi, &chunk, m_pChunk);
+        MANA_PROF_END(MANA_PROF_FILE);
+        return ok;
     }
 
     // Hands the audio chunks to the sound output as far as it takes them.
     void FeedAudio()
     {
+        MANA_PROF_BEGIN(MANA_PROF_AUDIO);
         while (m_bAudio && m_nNextAudio < m_Avi.audioChunkCount) {
             const AviChunk &chunk = m_Avi.audioChunks[m_nNextAudio];
             if (!ReadChunk(chunk) || !ManaPcmQueue(m_pChunk, chunk.size))
                 break;
             m_nNextAudio++;
         }
+        MANA_PROF_END(MANA_PROF_AUDIO);
     }
 
     // The next frame into surface, at its time.
     HRESULT NextFrame(IDirectDrawSurface *surface)
     {
+        MANA_PROF_BEGIN(MANA_PROF_MOVIE);
+        HRESULT hr = DecodeNextFrame(surface);
+        MANA_PROF_END(MANA_PROF_MOVIE);
+        return hr;
+    }
+
+    // Decodes frames until one is due to be shown and converts that one.
+    // A frame that starts more than one period late is decoded (the stream
+    // needs it) but skipped, so the picture catches up without the game
+    // copying and presenting an unchanged sample for it; when decoding
+    // alone is too slow, every 200 ms one is shown anyway.
+    HRESULT DecodeNextFrame(IDirectDrawSurface *surface)
+    {
         if (!m_bOpen || !m_bRunning)
             return E_FAIL;
-        if (m_nNextFrame >= m_Avi.videoChunkCount)
-            return MS_S_ENDOFSTREAM;
-        DWORD due = m_nStartTick + (DWORD)((unsigned long long)m_nNextFrame * m_Avi.microsecondsPerFrame / 1000);
-        while ((long)(GetTickCount() - due) < 0)
-            FeedAudio();
-        FeedAudio();
-        // A frame that starts more than one period late is decoded (the
-        // stream needs it) but not converted, so the picture catches up;
-        // when decoding alone is too slow, every 200 ms one is shown anyway.
-        bool late = m_bHaveFrame && (long)(GetTickCount() - due) > (long)(m_Avi.microsecondsPerFrame / 1000) &&
-                    GetTickCount() - m_nLastShown < 200;
-        const AviChunk &chunk = m_Avi.videoChunks[m_nNextFrame++];
-        if (chunk.size == 0 || !ReadChunk(chunk))
-            return S_OK;
         const unsigned char *planes[3];
         int pitches[3], width, height;
-        if (indeo4_decode(m_pDecoder, m_pChunk, (int)chunk.size, planes, pitches, &width, &height) <= 0)
+        for (;;) {
+            if (m_nNextFrame >= m_Avi.videoChunkCount)
+                return MS_S_ENDOFSTREAM;
+            DWORD due = m_nStartTick + (DWORD)((unsigned long long)m_nNextFrame * m_Avi.microsecondsPerFrame / 1000);
+            MANA_PROF_BEGIN(MANA_PROF_IDLE);
+            while ((long)(GetTickCount() - due) < 0)
+                FeedAudio();
+            MANA_PROF_END(MANA_PROF_IDLE);
+            FeedAudio();
+            bool late = m_bHaveFrame &&
+                        (long)(GetTickCount() - due) > (long)(m_Avi.microsecondsPerFrame / 1000) &&
+                        GetTickCount() - m_nLastShown < 200;
+            const AviChunk &chunk = m_Avi.videoChunks[m_nNextFrame++];
+            if (chunk.size == 0 || !ReadChunk(chunk))
+                return S_OK;
+            if (late) {
+                MANA_PROF_BEGIN(MANA_PROF_DECODE);
+                int decoded = indeo4_decode(m_pDecoder, m_pChunk, (int)chunk.size, 1, planes, pitches, &width, &height);
+                MANA_PROF_END(MANA_PROF_DECODE);
+                if (decoded <= 0)
+                    return S_OK;
+                m_nSkipped++;
+                continue;
+            }
+            // Shown: the luma rows go straight into the locked surface.
+            DDSURFACEDESC desc;
+            memset(&desc, 0, sizeof(desc));
+            desc.dwSize = sizeof(desc);
+            if (surface->Lock(NULL, &desc, DDLOCK_WAIT, NULL) != DD_OK)
+                return S_OK;
+            RowTarget target = {(unsigned char *)desc.lpSurface, desc.lPitch, (int)desc.dwWidth, (int)desc.dwHeight};
+            indeo4_set_row_output(m_pDecoder, ConvertRows, &target);
+            MANA_PROF_BEGIN(MANA_PROF_DECODE);
+            int decoded = indeo4_decode(m_pDecoder, m_pChunk, (int)chunk.size, 0, planes, pitches, &width, &height);
+            MANA_PROF_END(MANA_PROF_DECODE);
+            indeo4_set_row_output(m_pDecoder, NULL, NULL);
+            if (decoded > 0 && planes[0] != NULL) {
+                // Not Haar-coded: the planes are complete, convert them.
+                if ((int)desc.dwWidth < width)
+                    width = (int)desc.dwWidth;
+                if ((int)desc.dwHeight < height)
+                    height = (int)desc.dwHeight;
+                MANA_PROF_BEGIN(MANA_PROF_VIDEO);
+                ConvertFrame(planes, pitches, width, height, (unsigned char *)desc.lpSurface, desc.lPitch);
+                MANA_PROF_END(MANA_PROF_VIDEO);
+            }
+            surface->Unlock(desc.lpSurface);
+            if (decoded <= 0)
+                return S_OK;
+            m_bHaveFrame = true;
+            m_nShown++;
+            m_nLastShown = GetTickCount();
             return S_OK;
-        if (late)
-            return S_OK;
-        DDSURFACEDESC desc;
-        memset(&desc, 0, sizeof(desc));
-        desc.dwSize = sizeof(desc);
-        if (surface->Lock(NULL, &desc, DDLOCK_WAIT, NULL) != DD_OK)
-            return S_OK;
-        if ((int)desc.dwWidth < width)
-            width = (int)desc.dwWidth;
-        if ((int)desc.dwHeight < height)
-            height = (int)desc.dwHeight;
-        ConvertFrame(planes, pitches, width, height, (unsigned char *)desc.lpSurface, desc.lPitch);
-        surface->Unlock(desc.lpSurface);
-        m_bHaveFrame = true;
-        m_nShown++;
-        m_nLastShown = GetTickCount();
-        return S_OK;
+        }
     }
 
     VideoStream *m_pVideo;
@@ -402,7 +466,7 @@ public:
     Indeo4 *m_pDecoder;
     unsigned char *m_pChunk;
     long m_nChunkSize;
-    int m_nNextFrame, m_nNextAudio, m_nShown;
+    int m_nNextFrame, m_nNextAudio, m_nShown, m_nSkipped;
     bool m_bAudio, m_bHaveFrame;
     DWORD m_nStartTick, m_nLastShown;
 };
@@ -441,6 +505,7 @@ HRESULT VideoStream::CreateSample(IDirectDrawSurface *surface, const RECT *rect,
         desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
         if (m_pDirectDraw->CreateSurface(&desc, &surface, NULL) != DD_OK)
             return E_FAIL;
+        ManaDDrawMarkStreamSample(surface);
     } else {
         surface->AddRef();
     }

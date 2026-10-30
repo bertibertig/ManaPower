@@ -38,6 +38,7 @@
 #include "mathops.h"
 #include "ivi.h"
 #include "ivi_dsp.h"
+#include "mana_prof.h" /* Mana PPC: profiler zones */
 
 /**
  * These are 2x8 predefined Huffman codebooks for coding macroblock/block
@@ -1125,16 +1126,19 @@ int ff_ivi_decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
 
     if (ctx->is_nonnull_frame(ctx)) {
         ctx->buf_invalid[ctx->dst_buf] = 1;
+        MANA_PROF_BEGIN(MANA_PROF_BANDS);
         for (p = 0; p < 3; p++) {
             for (b = 0; b < ctx->planes[p].num_bands; b++) {
                 result = decode_band(ctx, &ctx->planes[p].bands[b], avctx);
                 if (result < 0) {
+                    MANA_PROF_END(MANA_PROF_BANDS);
                     av_log(avctx, AV_LOG_ERROR,
                            "Error while decoding band: %d, plane: %d\n", b, p);
                     return result;
                 }
             }
         }
+        MANA_PROF_END(MANA_PROF_BANDS);
         ctx->buf_invalid[ctx->dst_buf] = 0;
     } else {
         if (ctx->is_scalable)
@@ -1155,20 +1159,33 @@ int ff_ivi_decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
     if (result < 0)
         return result;
 
-    if ((result = ff_get_buffer(avctx, frame, 0)) < 0)
+    /* Mana PPC: no picture output for frames the player skips. */
+    if (avctx->skip_output) {
+        frame->data[0] = frame->data[1] = frame->data[2] = NULL;
+    } else {
+    MANA_PROF_BEGIN(MANA_PROF_OUTPUT);
+    if ((result = ff_get_buffer(avctx, frame, 0)) < 0) {
+        MANA_PROF_END(MANA_PROF_OUTPUT);
         return result;
+    }
+
+    /* Mana PPC: chroma first, so a row sink gets it with the luma rows. */
+    ivi_output_plane(&ctx->planes[2], frame->data[1], frame->linesize[1]);
+    ivi_output_plane(&ctx->planes[1], frame->data[2], frame->linesize[2]);
 
     if (ctx->is_scalable) {
-        if (ctx->is_indeo4)
-            ff_ivi_recompose_haar(&ctx->planes[0], frame->data[0], frame->linesize[0]);
-        else
+        if (ctx->is_indeo4) {
+            if (avctx->row_sink && ff_ivi_recompose_haar_rows(&ctx->planes[0], frame, avctx))
+                frame->data[0] = NULL; /* delivered row by row */
+            else
+                ff_ivi_recompose_haar(&ctx->planes[0], frame->data[0], frame->linesize[0]);
+        } else
             ff_ivi_recompose53   (&ctx->planes[0], frame->data[0], frame->linesize[0]);
     } else {
         ivi_output_plane(&ctx->planes[0], frame->data[0], frame->linesize[0]);
     }
-
-    ivi_output_plane(&ctx->planes[2], frame->data[1], frame->linesize[1]);
-    ivi_output_plane(&ctx->planes[1], frame->data[2], frame->linesize[2]);
+    MANA_PROF_END(MANA_PROF_OUTPUT);
+    }
 
     *got_frame = 1;
 
@@ -1194,7 +1211,14 @@ int ff_ivi_decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
             pkt.size = get_bits_left(&ctx->gb) >> 3;
             ctx->got_p_frame = 0;
             av_frame_unref(ctx->p_frame);
-            ff_ivi_decode_frame(avctx, ctx->p_frame, &ctx->got_p_frame, &pkt);
+            /* Mana PPC: the delayed frame keeps its own luma plane. */
+            {
+                void (*sink)(void *, int, const uint8_t *, const uint8_t *, const uint8_t *,
+                             const uint8_t *, int) = avctx->row_sink;
+                avctx->row_sink = NULL;
+                ff_ivi_decode_frame(avctx, ctx->p_frame, &ctx->got_p_frame, &pkt);
+                avctx->row_sink = sink;
+            }
         }
     }
 

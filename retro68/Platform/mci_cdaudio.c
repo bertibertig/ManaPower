@@ -456,6 +456,16 @@ static void StartPlay(long from, long to)
     OutputService();
 }
 
+/* The shell's shutdown: closes the output channel even when the game
+   did not send MCI_CLOSE. */
+void ManaMciShutdown(void)
+{
+#ifdef macintosh
+    OutputStop();
+    OutputClose();
+#endif
+}
+
 void ManaMciService(void)
 {
     if (!gOpen || !gPlaying || gPaused)
