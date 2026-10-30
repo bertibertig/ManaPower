@@ -18,6 +18,8 @@
  *   mark <label>         profiler marker (profile builds) + log line
  *   log <text>           log line
  *   seed <n>             reseed the game's rand() (MSVC generator)
+ *   file <windows path>  fail unless the game would find that file (the
+ *                        platform's path mapping, HFS short names)
  *   timeout <s>          watchdog, quits with result=timeout (default 600)
  *   quit                 end the test and quit the game
  *
@@ -329,6 +331,16 @@ static int RunCommand(char *line)
     if (strcmp(command, "seed") == 0) {
         ManaSrand((unsigned int)strtoul(argument, NULL, 10));
         AutotestLog("seed %s", argument);
+        return 0;
+    }
+    if (strcmp(command, "file") == 0) {
+        long size = ManaFileSize(argument);
+        if (size < 0) {
+            ++gFailures;
+            AutotestLog("FAIL file %s not found", argument);
+        } else {
+            AutotestLog("ok file %s (%ld bytes)", argument, size);
+        }
         return 0;
     }
     if (strcmp(command, "timeout") == 0) {

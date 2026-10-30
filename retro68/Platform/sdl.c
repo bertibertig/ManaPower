@@ -27,6 +27,7 @@
 #include <CodeFragments.h>
 #include <Displays.h>
 #include <Menus.h>
+#include <Quickdraw.h>
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -810,8 +811,12 @@ int ManaPlatformInitialize(void)
         ManaDDrawSetRGB555(surface->format->format == SDL_PIXELFORMAT_RGB555);
     }
     Layout();
-    /* The game draws its own mouse cursor. */
+    /* The game draws its own mouse cursor. The classic Mac backend does
+       not hide the arrow for SDL_ShowCursor, so the Toolbox does. */
     SDL_ShowCursor(SDL_DISABLE);
+#ifdef macintosh
+    HideCursor();
+#endif
     gpManaGetCursorPos = CursorPos;
     gpManaPumpEvents = PumpEvents;
     gpManaDDPresent = Present;
@@ -831,6 +836,7 @@ void ManaPlatformShutdown(void)
     ManaDSoundShutdown();
     RestoreControlStrip();
 #ifdef macintosh
+    InitCursor();
     ShowMenuBar();
 #endif
     if (gSdlWindow)

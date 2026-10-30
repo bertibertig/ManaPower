@@ -26,7 +26,7 @@
 #endif
 
 #define MANA_MAX_COMPONENTS 32
-#define MANA_COMPONENT_LENGTH 64
+#define MANA_COMPONENT_LENGTH 128
 #define MANA_HOST_PATH 512
 /* Files are read through their own buffer instead of stdio's (Retro68's
    stdio refills 1 KB per File Manager call; a fixed 64 KB stdio buffer
@@ -334,6 +334,32 @@ static void FormatWindowsPath(const ManaPath *path, char *output, size_t outputS
 
 #if defined(macintosh)
 
+/* HFS names have at most 31 characters. A longer game file name keeps its
+   start and extension with '#' and 4 hex digits of the FNV-1a hash of the
+   whole name (lower case) in between; tools/hfs_name.py names the files
+   the same way when they are copied to the Mac. */
+static void HfsName(const char *name, char output[32])
+{
+    size_t length = strlen(name), extension = 0, keep;
+    const char *dot = strrchr(name, '.');
+    unsigned long hash = 0x811C9DC5UL;
+    const unsigned char *byte;
+
+    if (length <= 31) {
+        strcpy(output, name);
+        return;
+    }
+    if (dot != NULL && length - (size_t)(dot - name) <= 5)
+        extension = length - (size_t)(dot - name);
+    for (byte = (const unsigned char *)name; *byte; ++byte) {
+        unsigned char c = *byte >= 'A' && *byte <= 'Z' ? (unsigned char)(*byte + 0x20) : *byte;
+        hash = ((hash ^ c) * 0x01000193UL) & 0xFFFFFFFFUL;
+    }
+    keep = 31 - 5 - extension;
+    memcpy(output, name, keep);
+    sprintf(output + keep, "#%04lX%s", hash & 0xFFFF, name + length - extension);
+}
+
 static int HostPath(const ManaPath *path, char *output, size_t outputSize)
 {
     int index;
@@ -342,15 +368,18 @@ static int HostPath(const ManaPath *path, char *output, size_t outputSize)
     output[0] = ':';
     output[1] = 0;
     for (index = 0; index < path->count; ++index) {
-        size_t part = strlen(path->components[index]);
+        char name[32];
+        size_t part;
 
-        if (length + part + 2 >= outputSize || part > 31) {
+        HfsName(path->components[index], name);
+        part = strlen(name);
+        if (length + part + 2 >= outputSize) {
             return 0;
         }
         if (index > 0) {
             output[length++] = ':';
         }
-        memcpy(output + length, path->components[index], part);
+        memcpy(output + length, name, part);
         length += part;
         output[length] = 0;
     }

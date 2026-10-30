@@ -7,8 +7,8 @@
 The FTP account comes from ~/.config/classic-mac-hardware/machines.json
 (never from the repo). Files whose remote size already matches are
 skipped, so an interrupted upload resumes. The app itself is not uploaded
-(LaunchAPPL brings it), and names longer than 31 characters are skipped
-as in tools/os9-emu.sh (HFS limit, docs/todo.md).
+(LaunchAPPL brings it). Names longer than 31 characters get their HFS
+short name (tools/hfs_name.py), which the platform layer looks for.
 """
 
 import argparse
@@ -17,6 +17,9 @@ import json
 import os
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hfs_name import hfs_name  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {"ManaPPC.bin"}
@@ -72,38 +75,34 @@ def main():
         if args.only and top is not None and top not in args.only:
             folders[:] = []
             continue
-        too_long = [f for f in folders if len(f) > 31]
-        for name in too_long:
-            print("skipping %s/%s (name longer than 31 characters)" % (relative, name), file=sys.stderr)
-            folders.remove(name)
-        sizes = remote_sizes(ftp, relative)
+        remote = "/".join(hfs_name(part) for part in relative.split("/")) if relative else ""
+        sizes = remote_sizes(ftp, remote)
         if sizes is None:
-            parent, _, name = relative.rpartition("/")
+            parent, _, name = remote.rpartition("/")
             ftp.cwd("/" + parent)
             ftp.mkd(name)
-            ftp.cwd("/" + relative)
+            ftp.cwd("/" + remote)
             sizes = {}
         for name in sorted(files):
             if not relative and (name in SKIP or (args.only and name not in args.only)):
                 continue
-            if len(name) > 31:
-                print("skipping %s/%s (name longer than 31 characters)" % (relative, name), file=sys.stderr)
-                long_names += 1
-                continue
             path = os.path.join(directory, name)
             size = os.path.getsize(path)
-            if sizes.get(name) == size:
+            target = hfs_name(name)
+            long_names += target != name
+            if sizes.get(target) == size:
                 skipped += 1
                 continue
             with open(path, "rb") as handle:
-                ftp.storbinary("STOR " + name, handle, blocksize=65536)
+                ftp.storbinary("STOR " + target, handle, blocksize=65536)
             sent += 1
             total += size
             elapsed = time.time() - start
             print("%6d sent  %7.1f MB  %5.2f MB/s  %s/%s" % (sent, total / 1e6, total / 1e6 / max(elapsed, 0.1),
                                                             relative, name), flush=True)
     ftp.quit()
-    print("done: %d sent (%.1f MB), %d already there, %d long names skipped" % (sent, total / 1e6, skipped, long_names))
+    print("done: %d sent (%.1f MB), %d already there, %d under HFS short names" % (sent, total / 1e6, skipped,
+                                                                                long_names))
 
 
 if __name__ == "__main__":

@@ -467,3 +467,32 @@ build, PowerBook G3, display_mode=switch), pictures shown per second:
 - The whole intro under the autotest is a little slower (13.6 fps): the
   harness downloads MANAAUTOTEST.log every 10 s, and RumpusFTP's work
   shows up in the events zone (100-230 ms/s).
+
+## 2026-10-30 — Finishing Phase 1
+
+- No DirectInput: Chaos.exe imports no DINPUT.DLL (DirectX_GetVersion only
+  loads it to probe the DirectX version). Input comes from window
+  messages and GetAsyncKeyState/GetKeyState/GetCursorPos/ScreenToClient
+  (pollers 0x0049A480 and 0x0049ADC0 in the cursor module).
+- Cpu_Detect (0x0047D270): CPU object at 0x006815A8 (features, vendor,
+  family/model/stepping); family 6 selects the Pentium Pro blitter
+  variants, chaos.cfg [DEBUG] UseCSpritePrinter=TRUE the C 8-bit blitter.
+  Without CPUID (PowerPC) family stays 5.
+- Frame limiter (0x004D4D40): the frame period 0x006B8B3D is 0 in the
+  front end (no limit) and set when a battle starts (1000/14, 1000/17 or
+  1000/20 ms by game speed; 50 ms in a network case, 0x00465446). It
+  busy-waits for the rest of the period, and once a second adapts frame
+  skipping (SkipFrameEvery/SkipXFrames/MaxSkipXFrames): more when frames
+  take over period * 1.05, less when there was idle time. ShowFrameRate
+  prints "fps: %02.2f" every 10 frames.
+- Command line (0x004D9310): sets the default realm
+  realms\celtic\celtic.cfg (realm object 0x006BAA00: path + folder name)
+  and the map seed; switches profile, win, direct, directAI(host|join),
+  bgt56yHNmju7, train, bugsearch/bughost/bugjoin, playback, log, realm=,
+  region=, mapseed=, wizard=, difficulty=, remote. Separators are '/',
+  '-' and blank, so paths must use backslashes.
+- Encrypted CFGs: see re/formats/cfg-encrypted.md. Main_Shutdown encodes
+  every plain copy back into Cfg/Encrypted (seeded with GetTickCount, so
+  the files change on every exit) and deletes it.
+- 74 game files have names over 31 characters (HFS); they are stored on
+  the Mac under a short name (tools/hfs_name.py) the platform computes.

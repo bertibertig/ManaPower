@@ -4,8 +4,8 @@ Keep this current: tick items off when done, add what you discover.
 
 ## Status (2026-10-30)
 
-- Phase 0 done; Phase 1 nearly done (open: input, PowerBook test, autotest/
-  profiler); Phase 2 started from the main menu's needs.
+- Phase 0 done; Phase 1 done 2026-10-30 (exit check on the PowerBook:
+  tests/autotest/phase1.txt); Phase 2 started from the main menu's needs.
 - PowerBook (2026-10-30): game data uploaded, the intro plays with sound
   in sync, 15.5 of 16 fps shown (1529 of 1795 frames over the whole
   intro); autotest, screenshots and the profiler work on the Mac
@@ -72,7 +72,12 @@ Keep this current: tick items off when done, add what you discover.
 - [ ] Gamescope demo: the intro under the GDI renderer was black (now
       OpenGL); keep an eye on it
 
-## Phase 1 — Platform layer + host build
+## Phase 1 — Platform layer + host build (done 2026-10-30)
+
+Exit check (docs/plan.md) passed on the PowerBook 2026-10-30 with
+tests/autotest/phase1.txt: CD check, intro, main loop for 10 s on the
+first screen with CD track 2 from Music/ through MCI, clean exit. The
+items left open below belong to later phases or are low priority.
 
 Done:
 
@@ -105,10 +110,15 @@ Open:
 
 - [x] PowerBook setup: LaunchAPPLServer copy in the magicmac root (the app
       runs where the server lives), data via tools/upload_bundle.py
-- [ ] PowerBook test of the rest: CD music and sound effects on the
-      stand-in screen, Intro1, full-screen scaling (display_mode=native)
-- [ ] DirectInput (keyboard/mouse): the window procedure ignores mouse
-      messages, input comes from DirectInput (DInputCreate at runtime)
+- [x] PowerBook: CD music (track 2) on the stand-in screen, Intro1, main
+      loop and exit (phase1.txt, intro.txt)
+- [ ] PowerBook by ear/eye: sound effect 804 on the stand-in screen,
+      display_mode=native scaling (needs the user or the Cam Link)
+- [x] Input: the exe imports no DirectInput (DINPUT.DLL is only loaded
+      by DirectX_GetVersion); the input pollers (0x0049A480, 0x0049ADC0)
+      use GetAsyncKeyState/GetKeyState/GetCursorPos/ScreenToClient, all in
+      the platform now (ScreenToClient added). The pollers themselves are
+      the Phase 2 cursor item
 - [x] Autotest runner (Platform/mana_autotest.c), profiler
       (Platform/mana_prof.c, -DMANA_PROFILE=ON), screenshots of the game
       surface; options.cfg autotest/profile_frames/profile_label/
@@ -125,27 +135,33 @@ Open:
       after the display switch) take 100-170 ms/s inside WaitNextEvent.
       Calling it less often (every 6 ticks) made it worse (longer slices);
       maybe switch the display earlier or let the Finder settle first
-- [ ] DDraw wrapper rest: queued blits (0x00570560-0x00570BC0,
-      0x005710C0, 0x00571150), image loaders (0x00570E10-0x00570FE0),
-      0x00571240; GetDC/ReleaseDC if the game draws GDI text
-- [ ] Sound manager rest: positional/game functions 0x00555060-
-      0x00555E10, 0x00557D00-0x00558DD0, 0x00559680-0x00559CD0 (with
-      their callers)
+- [ ] (moved to Phase 2/3, with their callers) DDraw wrapper rest:
+      queued blits (0x00570560-0x00570BC0, 0x005710C0, 0x00571150), image
+      loaders (0x00570E10-0x00570FE0), 0x00571240; sound manager rest:
+      0x00555060-0x00555E10, 0x00557D00-0x00558DD0, 0x00559680-0x00559CD0
 - [x] `display_mode=switch` (Display Manager, 640x480 thousands, old mode
       restored on exit; default in options.cfg since it halves present)
 - [ ] display_mode=switch when the game changes to 800x600; smoothing
       filter option for native; the Control Strip is hidden in full
       screen (check that the white bar the user saw is gone)
-- [ ] Hide the Mac arrow cursor in full screen (still visible in QEMU)
-- [ ] HFS 31-character limit: map long game file names (sounds,
-      interface pictures, `screen (Battle End - Victory).cfg`); the
-      emulator deploy skips them for now
-- [ ] Encrypted CFG decoder (CfgFile 0x004981A0, 0x00498380,
-      0x00498410, 0x00498720): WinMain decrypts on every start; until
-      then the bundle's plain cfgs are used
-- [ ] Rest of Game_LoadConfig (chaos.cfg) and Prefs_Load (NETGAME,
-      TOOLTIP), command line parser, frame limiter (0x004D4D40),
-      Cpu_Detect (chooses the asm blitter variants)
+- [x] Hide the Mac arrow cursor (HideCursor; SDL_ShowCursor does not in
+      the classic backend)
+- [x] HFS 31-character limit: 74 game files have longer names; they get
+      a deterministic short name (start + '#' + 4 hex of FNV-1a + extension,
+      tools/hfs_name.py = win32_file.c HfsName, no clashes); upload_bundle
+      and os9-emu use it. Open: FindFirstFile lists the short names
+- [x] Encrypted CFG decoder (re/formats/cfg-encrypted.md): WinMain
+      decodes Cfg/Encrypted into cfg/ (R250 XOR, checksums, LZSS); equal to
+      the installation's plain copies
+- [ ] CFG encoder (0x00498320, 0x00498580, method 1 0x004987F0/0x00498990,
+      LZSS 0x004992D0 + tree): Main_Shutdown writes the plain copies back
+      and deletes them; the port leaves both (low priority: the next start
+      decodes again)
+- [x] Command line parser (options.cfg command_line=; AI/network test
+      starts logged), frame limiter with adaptive frame skipping,
+      Cpu_Detect, chaos.cfg [DEBUG]
+- [ ] (with their modules) the ~140 game-rule keys of chaos.cfg, Prefs
+      NETGAME/TOOLTIP, the 0x0066671C/0x00666718 blitters
 - [ ] Remove the stand-in first screen (test picture, test sound 804)
       from Unported.cpp once the boot screen exists
 

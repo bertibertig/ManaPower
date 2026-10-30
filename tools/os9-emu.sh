@@ -125,11 +125,10 @@ copy_tree() {
         # unexpanded pattern.
         [[ -e "$entry" ]] || continue
         name=$(basename -- "$entry")
-        # HFS names have at most 31 characters (docs/todo.md: long game
-        # file names need a mapping in the platform layer).
+        # HFS names have at most 31 characters: longer ones get the short
+        # name the platform layer looks for (tools/hfs_name.py).
         if (( ${#name} > 31 )); then
-            printf 'skipping %s (name longer than 31 characters)\n' "$entry" >&2
-            continue
+            name=$(python3 -I "$ROOT_DIR/tools/hfs_name.py" "$name")
         fi
         if [[ -d "$entry" ]]; then
             copy_tree "$entry" "$target:$name"

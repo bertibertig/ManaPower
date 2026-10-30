@@ -1,0 +1,21 @@
+# Phase 1 exit check (docs/plan.md): start-up with the CD check, the intro
+# skipped with Escape, then the main loop on the first screen (until the
+# boot screen exists, the stand-in plays the main menu track, CD track 2,
+# through MCI cdaudio from Music/) for 10 s, a shot of it, and a clean exit.
+#   python3 tools/machw.py autotest tests/autotest/phase1.txt \
+#       --build retro68/build-german-debug --out .hw-out/phase1
+# Look in ManaPPC-Debug.log for "play track 2" and "WinMain returned 0".
+timeout 120
+# Files with names over 31 characters, found under their HFS short names.
+file Interface\BattleEnd\screen (Battle End - Victory).cfg
+file Sounds\Unicorn-Centaur footfalls (Hard ground).wav
+file Portraits\640x480\Cornelius oldest frightened 640x480.jpg
+file cfg\spells.cfg
+wait 5000
+shot intro-5s
+key Escape
+wait 3000
+mark main-loop
+wait 10000
+shot main-loop
+quit
