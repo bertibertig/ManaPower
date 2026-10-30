@@ -17,7 +17,8 @@
  * Test hooks (as in JA2 PPC): options.cfg autotest=<script> runs a script
  * (mana_autotest.c) from the event pump; profile builds (MANA_PROFILE)
  * end a profiler frame at every picture shown, profile_frames=N quits
- * after N frames and profile_label=<tag> names the run in MANAPROF.csv. */
+ * after N frames and profile_label=<tag> names the run in MANAPROF.csv.
+ * command_line=<switches> is what the game's command line parser sees. */
 
 #include <SDL.h>
 #include <stdarg.h>
@@ -410,6 +411,8 @@ static void LoadOptions(void)
             gProfileFrames = strtoul(value, NULL, 10);
         else if (strcmp(line, "profile_label") == 0)
             snprintf(gProfileLabel, sizeof(gProfileLabel), "%s", value);
+        else if (strcmp(line, "command_line") == 0)
+            ManaSetCommandLine(value);
         else if (strcmp(line, "display_mode") == 0)
             gSwitchDisplay = strcmp(value, "switch") == 0;
         else if (strcmp(line, "display_scale") == 0) {

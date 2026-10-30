@@ -31,6 +31,43 @@ extern int g_bUseWinCursor;          // 0x0061F804
 extern R250 g_Random;                // 0x00634068
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow);
+void Main_ParseCommandLine(const char *commandLine);     // 0x004D9310
+void Main_FrameTick();                                   // 0x004D4D40 (frame limiter)
+
+// Frame limiter (Main.cpp). g_nFramePeriod is set when a battle starts
+// (1000 / 14, 17 or 20 by game speed); 0 in the front end, which is not
+// limited then.
+extern int g_nFramePeriod;             // 0x006B8B3D (ms)
+extern int g_nFramesPerSecond;         // 0x006B8B41
+extern int g_bSkipThisFrame;           // 0x006BEBA8 (render nothing this frame)
+extern int g_bShowFrameRate;           // 0x006BEB88
+extern int g_bNoFrameLimit;            // 0x006BEB60
+
+// The CPU (Cpu.cpp, module inferred).
+struct CpuInfo {
+    int m_bMMX;          // +0x00
+    int m_bCMOV;         // +0x04
+    int m_bFPU;          // +0x08
+    int m_bCX8;          // +0x0C
+    int m_bTSC;          // +0x10
+    int m_nUnknown14;    // +0x14
+    char m_szVendor[16]; // +0x18 CPUID vendor string
+    int m_nType;         // +0x28
+    int m_nFamily;       // +0x2C (5 without CPUID)
+    int m_nModel;        // +0x30
+    int m_nStepping;     // +0x34
+    int m_nFeatures;     // +0x38 CPUID edx
+};
+extern CpuInfo g_Cpu;                  // 0x006815A8
+void Cpu_Detect(CpuInfo *cpu);         // 0x0047D270
+
+// The current realm's cfg and name (Realm.cpp, module inferred).
+struct RealmPath {
+    char m_szPath[0x100]; // +0x000 "realms\celtic\celtic.cfg"
+    char m_szName[0x100]; // +0x100 "celtic"
+};
+extern RealmPath g_Realm;              // 0x006BAA00
+bool Realm_SetNameFromPath(RealmPath *realm); // 0x004BE300
 
 // ---------------------------------------------------------------------------
 // CdPlayer.cpp (module name inferred from the window class
@@ -154,14 +191,15 @@ struct SpriteFrame;
 // 0x00568770, 0x00569020, 0x005698A0, 0x0056B270, 0x0056BCE0, 0x0056A990,
 // 0x0056CA80, 0x0056D340, 0x0056D800: effects 1-9 of Sprite_BuildEffects
 int Palette_BuildEffect(int effect, int levels, void **table, const unsigned char *rgb);
+void Messages_Add(const char *text, int kind, int time); // 0x004CAD90 (this 0x006BAC20)
+void Debug_FrameHook();                                  // 0x0047D470 (this 0x006BAC00)
+void Main_BadRealm();                                    // 0x00495810
 // 0x00565630, 0x005651D0, 0x00565B30: Sprite_Draw with g_bDrawParts
 unsigned short Sprite_DrawParts(SpriteFrame *first, int x, int y, int level, int list);
 DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0
 void Cursor_Show(int mode);                              // 0x0049A1B0
 
 void *Mem_SetErrorHandler(void *handler);               // 0x00579AE0 (SmartHeap)
-void Main_ParseCommandLine();                            // 0x004D9310 (partly)
-void Cpu_Detect();                                       // 0x0047D270
 void DebugWindow_Create(int id, const RECT *rect, HWND parent, HINSTANCE instance,
                         int visible, const char *title);  // 0x0047E5E0 (empty in the release)
 void Unknown_004B0A70();                                 // 0x004B0A70 (empty in the release)
@@ -175,7 +213,6 @@ int AI_LoadDecisionData(const char *file);               // 0x00407E60
 int ChatMessages_Load(const char *file);                 // 0x0047C780
 int ChatMessages_LoadText(const char *file);             // 0x0047CD40
 void Main_ConfigError(const char *file);                 // 0x00495700
-void Main_FrameTick();                                   // 0x004D4D40
 void Cursor_Init();                                      // 0x00499FC0
 void Cursor_Release();                                   // 0x00521F90 / 0x0049A070
 void Cursor_SetY(int y);                                 // 0x0049A0A0

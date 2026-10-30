@@ -81,6 +81,8 @@ set(MANA_GAME_SOURCES
     Chaos/Sprite.cpp
     Chaos/Font.cpp
     Chaos/Random.cpp
+    Chaos/Cpu.cpp
+    Chaos/Realm.cpp
     # Stand-ins for the modules not reconstructed yet.
     Chaos/Unported.cpp
 )

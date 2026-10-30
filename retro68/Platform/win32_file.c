@@ -1358,12 +1358,17 @@ BOOL GetVersionExA(OSVERSIONINFOA *info)
 }
 
 /* The game parses its command line for debug switches (WinMain); the Mac
-   starts it without arguments. */
+   shell sets them from options.cfg command_line= (ManaSetCommandLine). */
+static char gCommandLine[256] = "Chaos.exe";
+
+void ManaSetCommandLine(const char *arguments)
+{
+    snprintf(gCommandLine, sizeof(gCommandLine), "Chaos.exe %s", arguments);
+}
+
 LPSTR GetCommandLineA(void)
 {
-    static char commandLine[] = "Chaos.exe";
-
-    return commandLine;
+    return gCommandLine;
 }
 
 int MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR text, int length, LPWSTR wide, int wideLength)

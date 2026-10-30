@@ -5,6 +5,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "Chaos.h"
@@ -27,8 +28,54 @@ char g_szCdDrive[0x14] = "";    // 0x005BE15C
 int g_nInstallType;             // 0x006BEB78
 int g_bUseWinCursor;            // 0x0061F804
 R250 g_Random;                  // 0x00634068
-int g_nFrameSkip;               // 0x006BEBA0
-int g_nFrameSkipReset;          // 0x006BEBA4
+// Frame limiter (Main_FrameTick) and its chaos.cfg [DEBUG] settings.
+int g_nFramePeriod;             // 0x006B8B3D
+int g_nFramesPerSecond;         // 0x006B8B41
+int g_nFrameSkip;               // 0x006BEBA0 countdown to the next skipped frame
+int g_nFrameSkipReset;          // 0x006BEBA4 SkipFrameEvery
+int g_nSkipXFrames = 1;         // 0x005BE290 SkipXFrames
+int g_nMaxSkipXFrames = 6;      // 0x005BE28C MaxSkipXFrames
+int g_bSkipThisFrame;           // 0x006BEBA8
+int g_bNoSkipThisFrame;         // 0x006BEBAC
+int g_bShowFrameRate;           // 0x006BEB88 ShowFrameRate
+int g_bNoFrameLimit;            // 0x006BEB60
+int g_bDebugFrameHook;          // 0x006BEB64
+static int s_bFrameFlag;        // 0x006D4158
+static int s_nFpsFrames;        // 0x006C4DA4
+static DWORD s_nFpsTick;        // 0x006BF62C
+static DWORD s_nIdleTime;       // 0x006C4DA0
+static DWORD s_nLastFrameTick;  // 0x006C4DA8
+static int s_nLimitedFrames;    // 0x006C4D9C
+static DWORD s_nMeasureTick;    // 0x006C4D94
+static DWORD s_nMeasureFrames;  // 0x006C4D98
+
+// chaos.cfg [DEBUG]; most are read by modules not reconstructed yet.
+extern int g_bAutoUnlock;       // 0x006BEBC4 autounlock (DDraw.cpp)
+int g_bLightWrite;              // 0x005BE278 lightwrite
+int g_bSpoolMapGenInfo;         // 0x006BEB90 SpoolMapGenInfo
+int g_bShowInfoBar;             // 0x006BAD7E ShowInfoBar
+int g_bShowVersionAtStartup;    // 0x006BEB80 ShowVersionAtStartup
+int g_bShowMapSeed;             // 0x006BEB9C g_showMapSeed
+int g_bPageFlipping;            // 0x005BE280 PageFlipping
+extern int g_bWideBackBuffer;   // 0x006BEC20 UseMallocedBackBuffer (DDraw.cpp)
+int g_bShowSpriteLog;           // 0x006BEBCC ShowSpriteLog
+int g_bUseCSpritePrinter;       // 0x006BEBE0 UseCSpritePrinter (Cpu_Detect)
+int g_bActiveAI = 1;            // 0x005BE288 ActiveAI
+int g_bCreatureAnimChecks;      // 0x006C64B0 CreatureAnimChecks
+int g_bSeeAllGrimoire;          // 0x006BEBC8 SeeAllGrimoire
+int g_bValidateScripts;         // 0x006BEBE8 ValidateScripts
+
+// Command line switches (Main_ParseCommandLine).
+int g_bDirectStart;             // 0x006BEBB0 direct, playback
+int g_bDeveloperFlag;           // 0x006BECDA bgt56yHNmju7
+char g_bPlayback;               // 0x006BEC09 playback
+char g_bRecordLog;              // 0x006BEC08 log
+int g_nStartRegion;             // 0x006331C0 region=
+DWORD g_nMapSeed;               // 0x006331C4 mapseed=
+int g_bRandomMapSeed;           // 0x006BEC44
+char g_szStartWizard[0x100] = "_start.wzd"; // 0x005BE474 wizard=
+int g_nDifficulty;              // 0x006664C4 difficulty=
+char g_bRemote;                 // 0x006BB36C remote
 
 static void *s_pOldMemoryHandler;  // 0x006C4D90
 static int s_n6BCD28;              // 0x006BCD28
@@ -57,10 +104,17 @@ static void ConfigPath(char *path, const char *file)
     strcat(path, file);
 }
 
+// One key of chaos.cfg [DEBUG] into s_szValue.
+static DWORD DebugValue(const char *key)
+{
+    return GetPrivateProfileStringA("DEBUG", key, "", s_szValue, 0x100, s_szConfigPath);
+}
+
 // Chaos.exe 0x004D5170: reads CDRomDrive.cfg, cfg\Install Type.cfg and
 // cfg\chaos.cfg. Reconstructed so far: the CD drive letter, the install
-// type, the random seed and [GLOBAL_OPTIONS] UseWinCursor; the remaining
-// ~160 keys of chaos.cfg follow with the config work of Phase 2.
+// type, the random seed, [GLOBAL_OPTIONS] UseWinCursor and all of
+// [DEBUG]; the ~140 game-rule keys (AI, combat, mana, light, network)
+// follow with the modules that read them.
 int Game_LoadConfig()
 {
     GetCurrentDirectoryA(0x100, s_szCurrentDir);
@@ -84,9 +138,228 @@ int Game_LoadConfig()
     ConfigPath(s_szConfigPath, "cfg\\chaos.cfg");
     if (GetPrivateProfileStringA("GLOBAL_OPTIONS", "UseWinCursor", "", s_szValue, 0x100, s_szConfigPath))
         g_bUseWinCursor = _strcmpi(s_szValue, "TRUE") != 0;
+
+    // [DEBUG], in the original's order (between the GLOBAL_OPTIONS keys).
+    if (DebugValue("autounlock"))
+        g_bAutoUnlock = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("lightwrite"))
+        g_bLightWrite = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("SpoolMapGenInfo") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bSpoolMapGenInfo = 1;
+    if (DebugValue("ShowInfoBar"))
+        g_bShowInfoBar = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("ShowVersionAtStartup") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bShowVersionAtStartup = 1;
+    if (DebugValue("g_showMapSeed") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bShowMapSeed = 1;
+    if (DebugValue("ShowFrameRate") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bShowFrameRate = 1;
+    if (DebugValue("PageFlipping"))
+        g_bPageFlipping = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("UseMallocedBackBuffer"))
+        g_bWideBackBuffer = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("ShowSpriteLog"))
+        g_bShowSpriteLog = _strcmpi(s_szValue, "TRUE") == 0;
+    if (DebugValue("UseCSpritePrinter")) {
+        if (_strcmpi(s_szValue, "TRUE") == 0)
+            g_bUseCSpritePrinter = 1;
+        if (_strcmpi(s_szValue, "FALSE") == 0)
+            g_bUseCSpritePrinter = 0;
+    }
+    if (DebugValue("SkipFrameEvery")) {
+        int every = atoi(s_szValue);
+        if (every >= 10)
+            every = 10;
+        else if (every < 1)
+            every = 0;
+        g_nFrameSkip = g_nFrameSkipReset = every;
+    }
+    if (DebugValue("SkipXFrames")) {
+        int frames = atoi(s_szValue);
+        if (frames < g_nFrameSkipReset)
+            frames = g_nFrameSkipReset;
+        g_nSkipXFrames = frames < 11 ? frames : 11;
+    }
+    if (DebugValue("MaxSkipXFrames")) {
+        int frames = atoi(s_szValue);
+        if (frames >= 16)
+            frames = 16;
+        else if (frames < 1)
+            frames = 0;
+        g_nMaxSkipXFrames = frames;
+    }
+    if (DebugValue("ActiveAI") && _strcmpi(s_szValue, "FALSE") == 0)
+        g_bActiveAI = 0;
+    if (DebugValue("CreatureAnimChecks") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bCreatureAnimChecks = 1;
+    if (DebugValue("SeeAllGrimoire") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bSeeAllGrimoire = 1;
+    if (DebugValue("ValidateScripts") && _strcmpi(s_szValue, "TRUE") == 0)
+        g_bValidateScripts = 1;
     ManaLog("Game_LoadConfig: CD drive \"%s\", install type %d (chaos.cfg only partly read)", g_szCdDrive,
             g_nInstallType);
     return 1;
+}
+
+// Chaos.exe 0x004D9310 (__fastcall): developer switches, separated by
+// '/', '-' or blanks, "name" or "name=value" (paths with '/' are split as
+// well, as in the original). Sets the default realm first. The Mac shell
+// passes options.cfg command_line=.
+void Main_ParseCommandLine(const char *commandLine)
+{
+    char line[0x200];
+    strncpy(line, commandLine, sizeof(line) - 1);
+    line[sizeof(line) - 1] = 0;
+    strcpy(g_Realm.m_szPath, "realms\\celtic\\celtic.cfg");
+    Realm_SetNameFromPath(&g_Realm);
+    g_nMapSeed = timeGetTime();
+    g_bRandomMapSeed = 1;
+    for (char *name = strtok(line, "/- "); name != NULL; name = strtok(NULL, "/- ")) {
+        char *value = strchr(name, '=');
+        if (value != NULL)
+            *value++ = 0;
+        else
+            value = name + strlen(name);
+        if (_strcmpi(name, "profile") == 0)
+            SetCurrentDirectoryA("/projects/chaos");
+        if (_strcmpi(name, "win") == 0)
+            g_bWindowed = 1;
+        if (_strcmpi(name, "direct") == 0) {
+            g_bDirectStart = 1;
+        } else if (_strcmpi(name, "directAI") == 0 || _strcmpi(name, "directAIhost") == 0 ||
+                   _strcmpi(name, "directAIjoin") == 0 || _strcmpi(name, "train") == 0 ||
+                   _strcmpi(name, "bugsearch") == 0 || _strcmpi(name, "bughost") == 0 ||
+                   _strcmpi(name, "bugjoin") == 0) {
+            // AI/network test battles (seeded realm and region, network
+            // setup); they need the AI and network modules.
+            ManaLog("unported: command line switch %s (Chaos.exe 0x004D9310)", name);
+        } else if (_strcmpi(name, "bgt56yHNmju7") == 0) {
+            g_bDeveloperFlag = 1;
+        } else if (_strcmpi(name, "playback") == 0) {
+            g_bPlayback = 1;
+            g_bRecordLog = 0;
+            g_bDirectStart = 1;
+        } else if (_strcmpi(name, "log") == 0) {
+            g_bRecordLog = 1;
+            g_bPlayback = 0;
+        }
+        if (_strcmpi(name, "realm") == 0) {
+            strcpy(g_Realm.m_szPath, value);
+            if (!Realm_SetNameFromPath(&g_Realm))
+                Main_BadRealm();
+        }
+        if (_strcmpi(name, "region") == 0)
+            g_nStartRegion = atoi(value);
+        if (_strcmpi(name, "mapseed") == 0) {
+            g_nMapSeed = (DWORD)atoi(value);
+            g_bRandomMapSeed = 0;
+            if (g_nMapSeed == 0) {
+                g_nMapSeed = timeGetTime();
+                g_bRandomMapSeed = 1;
+            }
+        }
+        if (_strcmpi(name, "wizard") == 0) {
+            strcpy(g_szStartWizard, value);
+            strcat(g_szStartWizard, ".wzd");
+        }
+        if (_strcmpi(name, "difficulty") == 0)
+            g_nDifficulty = atoi(value);
+        if (_strcmpi(name, "remote") == 0)
+            g_bRemote = 1;
+    }
+}
+
+// Chaos.exe 0x004D4D40: once per pass of the main loop. Shows the frame
+// rate every 10 frames (ShowFrameRate), waits out the rest of the frame
+// period, and adapts frame skipping: g_bSkipThisFrame is set every
+// g_nFrameSkipReset frames, and once a second the skip rate rises when
+// frames take more than 5 % over the period, or falls when there was
+// idle time to spare.
+void Main_FrameTick()
+{
+    if (s_bFrameFlag != 0)
+        s_bFrameFlag = 0;
+    if (g_bShowFrameRate) {
+        if (s_nFpsFrames == 10) {
+            char text[20];
+            // x87: (int64)now - (int)last, 10000.0f / that.
+            double elapsed = (double)(long long)GetTickCount() - (double)(int)s_nFpsTick;
+            sprintf(text, "fps: %02.2f", 10000.0f / elapsed);
+            Messages_Add(text, 3, 100);
+            s_nFpsFrames = 1;
+            s_nFpsTick = GetTickCount();
+        } else {
+            s_nFpsFrames++;
+        }
+    }
+    if (g_bNoFrameLimit)
+        return;
+    bool skip = false;
+    g_bSkipThisFrame = 0;
+    DWORD period = (DWORD)g_nFramePeriod;
+    if (g_nFrameSkipReset != 0 && g_nSkipXFrames != 0) {
+        if (g_nFrameSkip < g_nSkipXFrames) {
+            if (g_nFrameSkip == 0)
+                g_nFrameSkip = g_nFrameSkipReset;
+            else
+                g_nFrameSkip--;
+            if (g_bNoSkipThisFrame == 0) {
+                skip = true;
+                g_bSkipThisFrame = 1;
+            }
+        } else {
+            g_nFrameSkip--;
+        }
+        // The skipped frames' time goes to the others (32-bit product).
+        period = (DWORD)((g_nFrameSkipReset + 1) * g_nFramePeriod) / (DWORD)g_nFrameSkipReset;
+    }
+    if (!skip) {
+        if (GetTickCount() - s_nLastFrameTick < period) {
+            s_nIdleTime += s_nLastFrameTick + period - GetTickCount();
+            while (GetTickCount() - s_nLastFrameTick < period) {
+            }
+        }
+        s_nLastFrameTick = GetTickCount();
+        s_nLimitedFrames++;
+    }
+    if (g_bDebugFrameHook)
+        Debug_FrameHook();
+    if (g_bShowFrameRate && s_nMeasureFrames != 0 && s_nMeasureTick <= GetTickCount() - 1000) {
+        DWORD average = (GetTickCount() - s_nMeasureTick) / s_nMeasureFrames;
+        s_nMeasureTick = GetTickCount();
+        if (g_nSkipXFrames != 0) {
+            DWORD tolerance = period / 20;
+            if (average > period + tolerance &&
+                (g_nSkipXFrames < g_nMaxSkipXFrames || g_nSkipXFrames != g_nFrameSkipReset)) {
+                // Too slow: skip more.
+                if (g_nFrameSkipReset == 0) {
+                    g_nFrameSkipReset = 3;
+                } else if (g_nFrameSkipReset > 1 && g_nSkipXFrames == 1) {
+                    g_nFrameSkipReset--;
+                } else {
+                    g_nSkipXFrames++;
+                    g_nFrameSkipReset++;
+                }
+            } else if ((s_nIdleTime > tolerance ||
+                        s_nMeasureFrames > (DWORD)(g_nFramesPerSecond - 1 + g_nSkipXFrames)) &&
+                       g_nFrameSkipReset != 0) {
+                // Time to spare: skip less.
+                if (g_nSkipXFrames > 1) {
+                    g_nFrameSkipReset--;
+                    g_nSkipXFrames--;
+                } else if (g_nFrameSkipReset == 3) {
+                    g_nFrameSkipReset = 0;
+                } else {
+                    g_nFrameSkipReset++;
+                }
+            }
+            s_nIdleTime = 0;
+        }
+        s_nMeasureFrames = 0;
+        s_nLimitedFrames = 0;
+    }
+    s_nMeasureFrames++;
+    g_bNoSkipThisFrame = 0;
 }
 
 // Chaos.exe 0x004DABD0
@@ -225,19 +498,18 @@ static void Main_Shutdown()
 // Chaos.exe 0x004D9BF0
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
-    (void)lpCmdLine;
     (void)nCmdShow;
     s_pOldMemoryHandler = Mem_SetErrorHandler((void *)MemoryErrorHandler);
     g_hInstance = hInstance;
     CfgFile_DecryptAll();
-    Main_ParseCommandLine();
+    Main_ParseCommandLine(lpCmdLine);
     g_hInstanceMutex = CreateMutexA(NULL, FALSE, NULL);
     g_uQueryCancelAutoPlay = RegisterWindowMessageA("QueryCancelAutoPlay");
     CoInitialize(NULL);
     if (!Game_LoadConfig())
         MessageBoxA(NULL, "The configuration file 'CHAOS.CFG' could not be found.\nDefault values will be used",
                     "NO CONFIGURATION FILE", MB_ICONEXCLAMATION | MB_TASKMODAL | MB_TOPMOST);
-    Cpu_Detect();
+    Cpu_Detect(&g_Cpu);
     g_Prefs.Load();
     s_n6BCD28 = 0;
     g_nScreenWidth = g_Prefs.m_bHighRes ? 800 : 640;

@@ -948,9 +948,9 @@ address,name,module,status,notes
 0x0047CEC0,,?artifact..effects,unknown,gap
 0x0047CF50,,?artifact..effects,unknown,gap
 0x0047D250,,?artifact..effects,unknown,gap
-0x0047D270,,?artifact..effects,unknown,gap
-0x0047D390,,?artifact..effects,unknown,gap
-0x0047D470,,?artifact..effects,unknown,gap
+0x0047D270,Cpu_Detect,Cpu,reconstructed,manual: retro68/Chaos/Cpu.cpp (module inferred); family 5 without CPUID -> Pentium blitters
+0x0047D390,Cpu_ReadCpuid,Cpu,named,manual: CPUID feature/family read; never runs on PowerPC
+0x0047D470,Debug_FrameHook,?artifact..effects,named,manual: per-frame debug hook (this 0x006BAC00) when 0x006BEB64; stub
 0x0047D630,DDraw_ReportError,?artifact..effects,named,manual: HRESULT reporting; stub
 0x0047E4B0,,?artifact..effects,unknown,gap
 0x0047E530,,?artifact..effects,unknown,gap
@@ -1115,7 +1115,7 @@ address,name,module,status,notes
 0x00495680,,?effects..Flatwin,unknown,gap
 0x004956B0,,?effects..Flatwin,unknown,gap
 0x00495700,,?effects..Flatwin,unknown,gap
-0x00495810,,?effects..Flatwin,unknown,gap
+0x00495810,Main_BadRealm,?effects..Flatwin,named,manual: error for an invalid realm= switch; stub
 0x00495830,,?effects..Flatwin,unknown,gap
 0x00495840,,?effects..Flatwin,unknown,gap
 0x00495850,,?effects..Flatwin,unknown,gap
@@ -1503,7 +1503,7 @@ address,name,module,status,notes
 0x004BE0A0,,?Grimoire..Intrface,unknown,gap
 0x004BE280,,?Grimoire..Intrface,unknown,gap
 0x004BE2A0,,?Grimoire..Intrface,unknown,gap
-0x004BE300,,?Grimoire..Intrface,unknown,gap
+0x004BE300,Realm_SetNameFromPath,Realm,reconstructed,manual: retro68/Chaos/Realm.cpp (module inferred)
 0x004BE3F0,,?Grimoire..Intrface,unknown,gap
 0x004BE870,,?Grimoire..Intrface,unknown,gap
 0x004BE8A0,,?Grimoire..Intrface,unknown,gap
@@ -1662,7 +1662,7 @@ address,name,module,status,notes
 0x004CAB60,,Intrface,unknown,range
 0x004CACA0,,Intrface,unknown,range
 0x004CACE0,,Intrface,unknown,range
-0x004CAD90,,Intrface,unknown,range
+0x004CAD90,Messages_Add,?Grimoire..Intrface,named,manual: on-screen message line (this 0x006BAC20); stub
 0x004CAF00,,Intrface,unknown,range
 0x004CB160,,Intrface,unknown,range
 0x004CB360,,Intrface,unknown,range
@@ -1803,10 +1803,10 @@ address,name,module,status,notes
 0x004D4BA0,,?Intrface..Main,unknown,gap
 0x004D4BD0,Main_MemoryErrorHandler,Main,named,manual: SmartHeap error handler (data-referenced)
 0x004D4C10,,?Intrface..Main,unknown,gap
-0x004D4D40,Main_FrameTick,Main,named,manual: frame limiter / fps; stub
+0x004D4D40,Main_FrameTick,Main,reconstructed,manual: frame limiter with adaptive frame skipping and fps line; retro68/Chaos/Main.cpp
 0x004D4FD0,Main_InitDirectDraw,Main,reconstructed,manual: retro68/Chaos/DDraw.cpp (Main.cpp by its assert file name)
-0x004D5170,Game_LoadConfig,Main,named,"manual: partly reconstructed in retro68/Chaos/Main.cpp (CDRomDrive.cfg, Install Type.cfg, seed, UseWinCursor); ~160 chaos.cfg keys open"
-0x004D9310,Main_ParseCommandLine,Main,named,"manual: command line switches (windowed, debug, AI tests); stub in Unported.cpp"
+0x004D5170,Game_LoadConfig,Main,named,"manual: partly reconstructed in retro68/Chaos/Main.cpp (CDRomDrive.cfg, Install Type.cfg, seed, UseWinCursor, all of [DEBUG]); ~140 game-rule keys open"
+0x004D9310,Main_ParseCommandLine,Main,reconstructed,"manual: retro68/Chaos/Main.cpp; directAI/train/bug* test starts logged as unported (need AI/network)"
 0x004D99E0,,?Main..Map,unknown,gap
 0x004D9BF0,WinMain,Main,reconstructed,manual: retro68/Chaos/Main.cpp; CFG decryption loop via CfgFile stubs
 0x004DA8A0,Main_Shutdown,Main,reconstructed,manual: retro68/Chaos/Main.cpp; decrypted-CFG cleanup via stub

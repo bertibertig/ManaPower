@@ -476,6 +476,7 @@ int GetDeviceCaps(HDC dc, int index);
 HDC BeginPaint(HWND window, PAINTSTRUCT *paint);
 BOOL EndPaint(HWND window, const PAINTSTRUCT *paint);
 BOOL ClientToScreen(HWND window, LPPOINT point);
+BOOL ScreenToClient(HWND window, LPPOINT point);
 BOOL GetClientRect(HWND window, LPRECT rect);
 int ShowCursor(BOOL show);
 HWND FindWindowA(LPCSTR className, LPCSTR windowName);

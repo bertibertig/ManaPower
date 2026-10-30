@@ -243,6 +243,17 @@ BOOL ClientToScreen(HWND window, LPPOINT point)
     return TRUE;
 }
 
+BOOL ScreenToClient(HWND window, LPPOINT point)
+{
+    ManaWindow *target = WindowFromHandle(window);
+
+    if (target == NULL)
+        return FALSE;
+    point->x -= target->rect.left;
+    point->y -= target->rect.top;
+    return TRUE;
+}
+
 BOOL GetClientRect(HWND window, LPRECT rect)
 {
     ManaWindow *target = WindowFromHandle(window);

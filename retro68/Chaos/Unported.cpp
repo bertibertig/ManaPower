@@ -31,15 +31,7 @@ void *Mem_SetErrorHandler(void *handler)
 
 // The Mac starts the game without arguments; the original only sets
 // defaults (0x004BE300, the start time) before parsing them.
-void Main_ParseCommandLine()
-{
-    UNPORTED("0x004D9310", "Main_ParseCommandLine");
-}
 
-void Cpu_Detect()
-{
-    UNPORTED("0x0047D270", "Cpu_Detect");
-}
 
 // Empty in the release build.
 void DebugWindow_Create(int, const RECT *, HWND, HINSTANCE, int, const char *)
@@ -141,6 +133,21 @@ void Cursor_Show(int)
     UNPORTED("0x0049A1B0", "Cursor_Show");
 }
 
+void Messages_Add(const char *, int, int)
+{
+    UNPORTED("0x004CAD90", "Messages_Add (frame rate line)");
+}
+
+void Debug_FrameHook()
+{
+    UNPORTED("0x0047D470", "Debug_FrameHook (this 0x006BAC00)");
+}
+
+void Main_BadRealm()
+{
+    UNPORTED("0x00495810", "Main_BadRealm (realm= switch)");
+}
+
 int Palette_BuildEffect(int, int, void **, const unsigned char *)
 {
     UNPORTED("0x00568770 ...", "Palette_BuildEffect (Reducer effects 1-9)");
@@ -159,10 +166,6 @@ void Main_ConfigError(const char *file)
     ManaLogAlways("config error: %s", file);
 }
 
-void Main_FrameTick()
-{
-    UNPORTED("0x004D4D40", "Main_FrameTick (frame limiter)");
-}
 
 void Cursor_Init()
 {

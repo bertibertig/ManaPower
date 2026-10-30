@@ -72,6 +72,9 @@ void ManaDSoundShutdown(void);
 void ManaMciShutdown(void);
 void ManaPcmClose(void);
 
+/* The switches GetCommandLineA returns after "Chaos.exe" (win32_file.c). */
+void ManaSetCommandLine(const char *arguments);
+
 /* Shell (sdl.c / host.c). */
 int ManaPlatformInitialize(void);
 void ManaPlatformShutdown(void);
