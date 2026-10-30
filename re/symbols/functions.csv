@@ -2761,21 +2761,21 @@ address,name,module,status,notes
 0x005637D0,,?speechctrl..end,unknown,gap
 0x00563F10,,?speechctrl..end,unknown,gap
 0x00563FE0,,?speechctrl..end,unknown,gap
-0x00564110,Sprite_Load,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp (module inferred); effect palettes 0x005643E0 open
+0x00564110,Sprite_Load,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp (module inferred)
 0x00564360,Sprite_ConvertTo555,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
-0x005643E0,Sprite_BuildEffects,Sprite,named,manual: effect palettes from cfg\tables.cfg; stub
+0x005643E0,Sprite_BuildEffects,Sprite,verified,"manual: retro68/Chaos/Sprite.cpp; effect 0 verified (tools/x86oracle/test_sprite_blit8.py), effects 1-9 stubbed (Palette_BuildEffect)"
 0x005647F0,,?speechctrl..end,unknown,gap
 0x00564920,,?speechctrl..end,unknown,gap
 0x00564970,Sprite_SetTarget,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
 0x00564990,Sprite_SetClip,Sprite,reconstructed,manual: retro68/Chaos/Sprite.cpp
 0x005649C0,,?speechctrl..end,unknown,gap
 0x00564A30,,?speechctrl..end,unknown,gap
-0x00564A80,Sprite_Blit8,Sprite,named,manual: RLE 8-bit through a lighting table
+0x00564A80,Sprite_Blit8,Sprite,verified,manual: C 8-bit blitter through a light table; retro68/Chaos/Sprite.cpp; tools/x86oracle/test_sprite_blit8.py
 0x00564E30,,?speechctrl..end,unknown,gap
-0x00565050,Sprite_Draw,Sprite,named,manual: dispatcher (16-bit / 8-bit / attached frame)
-0x005651D0,,?speechctrl..end,unknown,gap
-0x00565630,,?speechctrl..end,unknown,gap
-0x00565B30,,?speechctrl..end,unknown,gap
+0x00565050,Sprite_Draw,Sprite,verified,"manual: dispatcher (16-bit / 8-bit / black, attached frame); three-part branch stubbed; tools/x86oracle/test_sprite_blit8.py"
+0x005651D0,,Sprite,named,manual: Sprite_Draw three-part branch (g_bDrawParts 0x006BB389); stub Sprite_DrawParts
+0x00565630,,Sprite,named,manual: Sprite_Draw three-part branch; stub Sprite_DrawParts
+0x00565B30,,Sprite,named,manual: Sprite_Draw three-part branch; stub Sprite_DrawParts
 0x00566050,,?speechctrl..end,unknown,gap
 0x005664A0,,?speechctrl..end,unknown,gap
 0x00566930,,?speechctrl..end,unknown,gap
@@ -2791,8 +2791,8 @@ address,name,module,status,notes
 0x005680E0,,?speechctrl..end,unknown,gap
 0x005680F0,,?speechctrl..end,unknown,gap
 0x00568110,,?speechctrl..end,unknown,gap
-0x00568130,Palette_BuildLevels,Font,reconstructed,manual: retro68/Chaos/Font.cpp; dark levels x87 (53-bit) not yet oracle-checked
-0x00568770,,?speechctrl..end,unknown,gap
+0x00568130,Palette_BuildLevels,Font,verified,"manual: retro68/Chaos/Font.cpp; tables byte-identical for 2/8/16 levels, RGB565/555 (tools/x86oracle/test_sprite_blit8.py)"
+0x00568770,Palette_BuildEffect1,Sprite,named,manual: Sprite_BuildEffects effect 1; stub
 0x00569020,,?speechctrl..end,unknown,gap
 0x005698A0,,?speechctrl..end,unknown,gap
 0x0056A120,,?speechctrl..end,unknown,gap
@@ -2899,12 +2899,12 @@ address,name,module,status,notes
 0x00576570,,?speechctrl..end,unknown,gap
 0x005765D8,,?speechctrl..end,unknown,gap
 0x005766BC,,?speechctrl..end,unknown,gap
-0x00576882,,?speechctrl..end,unknown,gap
+0x00576882,Sprite_Blit8Asm,Sprite,verified,manual: asm; retro68/Chaos/Sprite.cpp; tools/x86oracle/test_sprite_blit8.py
 0x00576D8F,,?speechctrl..end,unknown,gap
 0x00576F55,,?speechctrl..end,unknown,gap
 0x0057711D,,?speechctrl..end,unknown,gap
-0x005772EA,,?speechctrl..end,unknown,gap
-0x00577747,,?speechctrl..end,unknown,gap
+0x005772EA,Sprite_Blit8Asm_PPro,Sprite,verified,"manual: asm, Pentium Pro twin of 0x00576882 (same output, oracle)"
+0x00577747,Sprite_BlitBlack,Sprite,verified,manual: asm (light level -0x7F); retro68/Chaos/Sprite.cpp; tools/x86oracle/test_sprite_blit8.py
 0x005778D2,,?speechctrl..end,unknown,gap
 0x00577A50,,?speechctrl..end,unknown,gap
 0x00577C17,,?speechctrl..end,unknown,gap

@@ -47,6 +47,9 @@ The English exe gets its own hash and diff in Phase 9.
   Windows); C++ `double` arithmetic in the original's order matches it.
 - `tools/wintest/jpegcheck.c`: runs the game's jpeg.dll under Wine as the
   reference for `jpeg_read`.
+- `tools/indeo4check.c`: the port's Indeo 4 decoder on the host, raw YUV
+  out for comparison with FFmpeg and between output modes (header has the
+  build line); `tools/x86oracle/test_sprite_blit8.py`: paletted sprites.
 
 ## Ground truth that is tracked
 

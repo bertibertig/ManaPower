@@ -5,7 +5,8 @@ sprite object). The whole file is read into memory and used in place;
 the port must convert every little-endian field (and the 16-bit pixels)
 to native order once after loading, since the blitters read the image
 through pointers. Status: 16-bit frames fully known (blitter verified against the
-original); sections +0x20/+0x24 and the 8-bit bodies open.
+original), 8-bit frames and their light tables too; sections +0x20/+0x24
+open.
 
 ## Header (0x18 bytes)
 
@@ -30,7 +31,7 @@ then the frames.
 | +0x04 | first palette (NULL without palettes) |
 | +0x08 | frame offset table |
 | +0x0C | frame data base (offsets in the table count from here) |
-| +0x10..+0x1C | four lists of derived palettes (effect tables) |
+| +0x10..+0x1C | per palette a list of derived color tables: node = next pointer, shift, middle index n, then 2n+1 tables of 256 16-bit colors (dark levels, palette, bright levels); effect 0 = light levels, 1-9 = cfg\tables.cfg Reducers |
 | +0x20 | ? (freed on reload) |
 
 ## Frame header (offset from the data base)
@@ -51,6 +52,8 @@ to the width. The blitter draws at (x - hot x, y - hot y) into a target
 and clip rectangle set by 0x00564970/0x00564990 (asm 0x00579156,
 x86-verified in tools/x86oracle/test_sprite_blit.py).
 
+- 8-bit pixels are drawn as `table[n + (level >> shift)][index]` (a
+  negative quotient moved one towards n); level -0x7F draws black.
 - 16-bit frames are RGB565; on an RGB555 display (g_bRGB555) the loader
   converts every pixel (0x00564360: `(p >> 1) & 0x7FE0 | p & 0x1F`).
 - Buttons.spr: 21 frames, no palette.

@@ -141,10 +141,16 @@ void Cursor_Show(int)
     UNPORTED("0x0049A1B0", "Cursor_Show");
 }
 
-int Sprite_BuildEffects(Sprite *, int, int)
+int Palette_BuildEffect(int, int, void **, const unsigned char *)
 {
-    UNPORTED("0x005643E0", "Sprite_BuildEffects (effect palettes)");
+    UNPORTED("0x00568770 ...", "Palette_BuildEffect (Reducer effects 1-9)");
     return 1;
+}
+
+unsigned short Sprite_DrawParts(SpriteFrame *, int, int, int, int)
+{
+    UNPORTED("0x00565630/0x005651D0/0x00565B30", "Sprite_DrawParts");
+    return 0;
 }
 
 void Main_ConfigError(const char *file)

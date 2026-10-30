@@ -47,7 +47,8 @@ short g_nRedMask = (short)0xF800, g_nGreenMask = 0x07E0, g_nBlueMask = 0x001F;
 extern "C" FILE *ManaFOpen(const char *path, const char *mode) { return fopen(path, mode); }
 FILE *File_Open(const char *path, const char *mode) { return fopen(path, mode); }
 int MessageBoxA(HWND, LPCSTR, LPCSTR, UINT) { return 0; }
-int Sprite_BuildEffects(Sprite *, int, int) { return 1; }
+int Palette_BuildEffect(int, int, void **, const unsigned char *) { return 1; }
+unsigned short Sprite_DrawParts(SpriteFrame *, int, int, int, int) { return 0; }
 int main(int argc, char **argv)
 {
     static Font font;

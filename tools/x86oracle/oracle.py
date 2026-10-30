@@ -16,9 +16,10 @@ Run through uv so nothing is installed system-wide:
 
 import struct
 
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UcError
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UcError
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_FPCW)
+                               UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EIP,
+                               UC_X86_REG_FPCW)
 
 PAGE = 0x1000
 STACK_TOP = 0x0F000000
@@ -56,6 +57,22 @@ class Oracle:
         self._heap_next += (size + 15) & ~15
         self.uc.mem_write(addr, fill * size)
         return addr
+
+    def stub(self, addr, func, pop=0):
+        """Replaces the function at addr: func(oracle, args) gets the stack
+        arguments (a list of 8 words) and returns EAX; the stub returns to
+        the caller and pops `pop` bytes of arguments (stdcall)."""
+        def hook(uc, address, size, _):
+            esp = uc.reg_read(UC_X86_REG_ESP)
+            words = struct.unpack("<9I", uc.mem_read(esp, 36))
+            uc.reg_write(UC_X86_REG_EAX, func(self, list(words[1:])) & 0xFFFFFFFF)
+            uc.reg_write(UC_X86_REG_ESP, esp + 4 + pop)
+            uc.reg_write(UC_X86_REG_EIP, words[0])
+        self.uc.hook_add(UC_HOOK_CODE, hook, begin=addr, end=addr)
+
+    def stub_malloc(self, addr=0x00579670):
+        """The CRT malloc (cdecl) as a bump allocator on the oracle heap."""
+        self.stub(addr, lambda o, args: o.alloc(args[0]))
 
     def call(self, addr, ecx=0, edx=0, stack=(), max_insns=50_000_000):
         """Calls addr; `stack` are the pushed arguments, first argument first.

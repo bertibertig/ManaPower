@@ -34,7 +34,9 @@ DRIVER = r"""
 int g_bRGB555;
 FILE *File_Open(const char *path, const char *mode) { return fopen(path, mode); }
 int MessageBoxA(HWND, LPCSTR, LPCSTR, UINT) { return 0; }
-int Sprite_BuildEffects(Sprite *, int, int) { return 1; }
+int Palette_BuildLevels(int, void **, const unsigned char *) { return 1; }
+int Palette_BuildEffect(int, int, void **, const unsigned char *) { return 1; }
+unsigned short Sprite_DrawParts(SpriteFrame *, int, int, int, int) { return 0; }
 int main(int argc, char **argv)
 {
     Sprite sprite;

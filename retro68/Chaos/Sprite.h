@@ -53,6 +53,19 @@ void Sprite_SetClip(int top, int left, int right, int bottom);
 // Chaos.exe 0x00579156 (asm; 0x00578D88 is its Pentium Pro twin): a
 // 16-bit frame at (x, y) minus its hot spot.
 int Sprite_Blit16(SpriteFrame *frame, int x, int y);
+// 8-bit frames through light level `level` of the table `list` entries
+// down the frame's effect list (Sprite.cpp).
+unsigned short Sprite_Blit8(SpriteFrame *frame, int x, int y, int level, int list);    // 0x00564A80
+unsigned short Sprite_Blit8Asm(SpriteFrame *frame, int x, int y, int level, int list); // 0x00576882
+unsigned short Sprite_BlitBlack(SpriteFrame *frame, int x, int y);                      // 0x00577747
+unsigned short Sprite_Draw(SpriteFrame *frame, int x, int y, int level, int list);     // 0x00565050
+// Chaos.exe 0x005643E0: effect 0 = light levels, 1-9 Reducer effects.
+int Sprite_BuildEffects(Sprite *sprite, int effect, int levels);
+
+extern int (*g_pfnBlit16)(SpriteFrame *, int, int);                       // 0x0066CF78
+extern unsigned short (*g_pfnBlit8)(SpriteFrame *, int, int, int, int);   // 0x006A1AE4
+extern int g_bBlitSkipClipped;     // 0x006BEC10
+extern unsigned char g_bDrawParts; // 0x006BB389
 
 extern unsigned short *g_pBlitTarget;   // 0x00634D14
 extern int g_nBlitPitch;                // 0x0067FA70 (pixels)

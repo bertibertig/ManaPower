@@ -150,8 +150,12 @@ const char *Text_Get(int id, const char *file);          // 0x0056F170
 // Not reconstructed yet (Unported.cpp); each logs its first call.
 
 class GameFile;
-class Sprite;
-int Sprite_BuildEffects(Sprite *sprite, int unknown, int palettes); // 0x005643E0
+struct SpriteFrame;
+// 0x00568770, 0x00569020, 0x005698A0, 0x0056B270, 0x0056BCE0, 0x0056A990,
+// 0x0056CA80, 0x0056D340, 0x0056D800: effects 1-9 of Sprite_BuildEffects
+int Palette_BuildEffect(int effect, int levels, void **table, const unsigned char *rgb);
+// 0x00565630, 0x005651D0, 0x00565B30: Sprite_Draw with g_bDrawParts
+unsigned short Sprite_DrawParts(SpriteFrame *first, int x, int y, int level, int list);
 DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0
 void Cursor_Show(int mode);                              // 0x0049A1B0
 
