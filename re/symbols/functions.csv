@@ -1157,17 +1157,17 @@ address,name,module,status,notes
 0x00498120,GameFile_Close,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x00498140,,?effects..Flatwin,unknown,gap
 0x00498160,GameFile_Size,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
-0x004981A0,CfgFile_DecryptedSize,?CfgFile,named,manual: checksum over 0x14-byte header; stub
+0x004981A0,CfgFile_DecryptedSize,File,reconstructed,manual: retro68/Chaos/File.cpp; re/formats/cfg-encrypted.md
 0x00498260,,?effects..Flatwin,unknown,gap
 0x004982C0,GameFile_Read,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
 0x004982F0,GameFile_Write,File,reconstructed,manual: retro68/Chaos/File.cpp (module inferred)
-0x00498320,,?effects..Flatwin,unknown,gap
-0x00498380,CfgFile_ReadDecrypted,?CfgFile,named,manual: decoder 0x00498410; stub
-0x00498410,,?effects..Flatwin,unknown,gap
-0x00498580,,?effects..Flatwin,unknown,gap
-0x00498720,,?effects..Flatwin,unknown,gap
-0x004987F0,,?effects..Flatwin,unknown,gap
-0x00498990,,?effects..Flatwin,unknown,gap
+0x00498320,GameFile_WriteEncrypted,File,named,manual: CFG encoder entry; not reconstructed
+0x00498380,GameFile_ReadDecrypted,File,reconstructed,manual: retro68/Chaos/File.cpp
+0x00498410,GameFile_Decode,File,reconstructed,manual: retro68/Chaos/File.cpp; method 1 (0x00498990) not reconstructed
+0x00498580,Cfg_Encode,File,named,manual: picks the smallest of methods 0/1/2; not reconstructed
+0x00498720,Cfg_Xor,File,reconstructed,manual: R250 XOR stream; retro68/Chaos/File.cpp
+0x004987F0,Cfg_PackMethod1,File,named,manual: not reconstructed
+0x00498990,Cfg_UnpackMethod1,File,named,manual: not used by the game files; not reconstructed
 0x00498A00,,?effects..Flatwin,unknown,gap
 0x00498A70,,?effects..Flatwin,unknown,gap
 0x00498AD0,,?effects..Flatwin,unknown,gap
@@ -1175,8 +1175,8 @@ address,name,module,status,notes
 0x00498B90,,?effects..Flatwin,unknown,gap
 0x00498CE0,,?effects..Flatwin,unknown,gap
 0x00498E40,,?effects..Flatwin,unknown,gap
-0x00499150,,?effects..Flatwin,unknown,gap
-0x004992D0,,?effects..Flatwin,unknown,gap
+0x00499150,Cfg_Unpack,File,reconstructed,manual: LZSS with bit input; retro68/Chaos/File.cpp
+0x004992D0,Cfg_Pack,File,named,manual: LZSS encoder; not reconstructed
 0x00499480,,?effects..Flatwin,unknown,gap
 0x004995D0,,?effects..Flatwin,unknown,gap
 0x004995E0,,?effects..Flatwin,unknown,gap

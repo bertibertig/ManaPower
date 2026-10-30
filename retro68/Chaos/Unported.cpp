@@ -122,12 +122,6 @@ void Surfaces_RedrawAll()
     UNPORTED("0x00499930", "Surfaces_RedrawAll");
 }
 
-DWORD CfgFile_DecryptedSize(GameFile *)
-{
-    UNPORTED("0x004981A0", "CfgFile_DecryptedSize");
-    return 0;
-}
-
 void Cursor_Show(int)
 {
     UNPORTED("0x0049A1B0", "Cursor_Show");
@@ -192,19 +186,13 @@ void Input_Reset()
     UNPORTED("0x0049AB80", "Input_Reset");
 }
 
-// WinMain decrypts Cfg/Encrypted/*.cfg into cfg/ with the CfgFile class
-// (0x00497F30 open, 0x004981A0 size, 0x00498380 decrypt, 0x004982F0
-// write); Main_Shutdown deletes the plain copies again. Until the format
-// is reconstructed (Phase 2) the bundle's plain cfg files are used.
-int CfgFile_DecryptAll()
-{
-    UNPORTED("WinMain/0x00497F30", "CfgFile_DecryptAll (encrypted CFG)");
-    return 0;
-}
-
+// Main_Shutdown writes each plain cfg/ copy back into Cfg/Encrypted with
+// the CFG encoder (0x00498320) and deletes it; the encoder is not
+// reconstructed yet, so the port leaves both as they are (the next start
+// decrypts them again).
 void CfgFile_DeleteDecrypted()
 {
-    UNPORTED("Main_Shutdown/0x00497F30", "CfgFile_DeleteDecrypted");
+    UNPORTED("Main_Shutdown/0x00498320", "CfgFile_DeleteDecrypted (CFG encoder)");
 }
 
 // Stand-in for the first screen (the object at 0x006348F0, the main menu

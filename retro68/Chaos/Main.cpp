@@ -495,6 +495,37 @@ static void Main_Shutdown()
     CfgFile_DeleteDecrypted();
 }
 
+// Chaos.exe 0x004D9C09-0x004D9DCC (inside WinMain): every encrypted CFG
+// is decoded into cfg/ under its own name, where the game reads it.
+void CfgFile_DecryptAll()
+{
+    WIN32_FIND_DATAA find;
+    HANDLE search = FindFirstFileA("Cfg/Encrypted/*.cfg", &find);
+    if (search == INVALID_HANDLE_VALUE)
+        return;
+    do {
+        char path[0x100];
+        strcpy(path, "Cfg/Encrypted/");
+        strcat(path, find.cFileName);
+        GameFile file;
+        if (file.Open(path, "rb")) {
+            DWORD size = CfgFile_DecryptedSize(&file);
+            void *data = malloc(size);
+            file.ReadDecrypted(data, size);
+            file.Close();
+            strcpy(path, "cfg/");
+            strcat(path, find.cFileName);
+            if (file.Open(path, "wb")) {
+                file.Write(data, size);
+                file.Close();
+            }
+            free(data);
+        }
+        file.Close();
+    } while (FindNextFileA(search, &find));
+    FindClose(search);
+}
+
 // Chaos.exe 0x004D9BF0
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {

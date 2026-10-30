@@ -24,6 +24,11 @@ public:
     DWORD Size(char raw);                                 // 0x00498160
     bool Read(void *buffer, int bytes);                   // 0x004982C0
     bool Write(const void *buffer, int bytes);            // 0x004982F0
+    // Encrypted CFG files (File.cpp, Cfg/Encrypted): the whole file
+    // decoded into buffer (size from CfgFile_DecryptedSize); an undecodable
+    // file is copied as it is.
+    bool ReadDecrypted(void *buffer, DWORD size);         // 0x00498380
+    bool Decode(unsigned char *source, unsigned char *target, DWORD *size, int length); // 0x00498410
 
     FILE *m_pFile;        // +0x00
     int m_bEncrypted;     // +0x04

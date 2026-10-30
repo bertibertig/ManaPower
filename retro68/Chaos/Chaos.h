@@ -196,7 +196,7 @@ void Debug_FrameHook();                                  // 0x0047D470 (this 0x0
 void Main_BadRealm();                                    // 0x00495810
 // 0x00565630, 0x005651D0, 0x00565B30: Sprite_Draw with g_bDrawParts
 unsigned short Sprite_DrawParts(SpriteFrame *first, int x, int y, int level, int list);
-DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0
+DWORD CfgFile_DecryptedSize(GameFile *file);             // 0x004981A0 (File.cpp)
 void Cursor_Show(int mode);                              // 0x0049A1B0
 
 void *Mem_SetErrorHandler(void *handler);               // 0x00579AE0 (SmartHeap)
@@ -218,8 +218,8 @@ void Cursor_Release();                                   // 0x00521F90 / 0x0049A
 void Cursor_SetY(int y);                                 // 0x0049A0A0
 void Game_FreeEventLog();                                // 0x004959F0 (0x005DB920)
 void Input_Reset();                                      // 0x0049AB80
-int CfgFile_DecryptAll();                                // WinMain/Main_Shutdown loops over Cfg/Encrypted
-void CfgFile_DeleteDecrypted();
+void CfgFile_DecryptAll();                               // WinMain 0x004D9C09: Cfg/Encrypted -> cfg/
+void CfgFile_DeleteDecrypted();                          // Main_Shutdown: back into Cfg/Encrypted (stub)
 int Game_LoadConfig();                                   // 0x004D5170 (partly)
 
 // The first screen object (0x006348F0); its class is reconstructed with

@@ -19,7 +19,7 @@ samples beyond magic numbers. Inventory of the German retail install
 | `.fp` | 41 | 708–7,772 | `.FP\0`, LE | Interface/RealmViewer/ | flag paths on the realm map. Open |
 | `.wzd` | 101 | 236–14,202 | INI-style text (`; wizard specification…`) | Wizards/ | wizard definitions. Text, parse as INI |
 | `.cfg` | 186 | — | INI text, Windows-1252 | CFG/, Interface/, Realms/ | read with `GetPrivateProfileStringA`; German strings |
-| `CFG/Encrypted/*.cfg` | 11 | 1,417–7,770 | no magic, entropy ~7.9 | CFG/Encrypted/ | game tables (ai, chaos, creature, spells, …) **compressed + encrypted**; plain-text versions of the same files sit in CFG/. Which one the game reads: open (exe references `Cfg/Encrypted/*.cfg`) |
+| `CFG/Encrypted/*.cfg` | 11 | 1,417–7,770 | no magic, entropy ~7.9 | CFG/Encrypted/ | game tables, R250-XORed + LZSS: **decoded**, see cfg-encrypted.md; the game reads the copies it decodes into cfg/ |
 | `Nl.cfg` | 1 | 605 | every byte + 10 | root | profanity filter list |
 | `.dat` | 2 | 508,440–761,004 | LE ints + IEEE floats, entropy 4.5 | AI/ | `Brain.dat`, `Experien.dat`: the learning AI's weights; float exactness matters |
 | `.wbt` | 2 | 167–179 | WinBatch script text | AI/ | developer tools, not read by the game |
