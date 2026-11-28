@@ -48,7 +48,7 @@ stderr, `MANA_HOST_SECONDS=N` closes the window after N s,
 
 ## Outputs
 
-- `ManaPPC.bin` — MacBinary for LaunchAPPL / `execute_binary`.
+- `ManaPPC.bin` — MacBinary for macdbg (`project_run`, `machw.py autotest`).
 - `ManaPPC.dsk` — HFS image for emulators.
 - `ManaPPC Bundle/` — app + game data folders + `FMV/` + `Music/` +
   `options.cfg`. Built from local data; never committed.

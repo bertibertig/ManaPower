@@ -52,15 +52,16 @@ profile_label=menu     # tag stored in the CSV
 1. Build: `cmake -S retro68 -B retro68/build-profile -G Ninja
    -DCMAKE_TOOLCHAIN_FILE=$TC -DMANA_INSTALL_DIR=... -DMANA_LANGUAGE=german
    -DMANA_DEBUG_BUILD=ON -DMANA_PROFILE=ON && cmake --build retro68/build-profile`
-2. Upload `options.cfg` with the scene's settings; delete `/MANAPROF.csv`
-   and `/ManaPPC-Debug.log` on the Mac (see `mac-hw-test`).
+2. Upload (`put`) `options.cfg` with the scene's settings; `rm`
+   `MANAPROF.csv` and `ManaPPC-Debug.log` in the Mac folder (see `mac-hw-test`).
    Shortcut for steps 2-4: `python3 tools/machw.py autotest
    tests/autotest/menu-idle.txt --build retro68/build-profile --out
    .hw-out/<scene> --set profile_label=<scene>` (scripts in
    tests/autotest/, e.g. intro-perf.txt).
-3. `execute_binary` with `retro68/build-profile/ManaPPC.bin`. With
+3. macdbg `project_run --binary retro68/build-profile/ManaPPC.bin`. With
    `profile_frames` set the app exits by itself and writes the CSV.
-4. `download_file` `/MANAPROF.csv` → scratchpad, then
+4. `get` `MANAPROF.csv` from the Mac folder → scratchpad (machw.py puts it
+   into `--out`), then
    `python3 tools/manaprof_report.py <csv> --budget-ms 33` or
    `python3 tools/manaprof_report.py <baseline.csv> <new.csv>`.
 5. Report mean/p95 per zone and the delta against the baseline.

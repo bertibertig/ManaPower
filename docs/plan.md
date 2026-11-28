@@ -197,8 +197,8 @@ Same three levels as JA2 PPC:
 2. **Screen/flow level:** `winref` (original under Wine, private Xvfb) vs.
    host build vs. Mac build, same scripted clicks
    (`tests/autotest/*.txt`), `tools/compare_screens.py` for pixels.
-3. **Hardware acceptance:** PowerBook G3 via the `classic-mac-hardware`
-   MCP (`mac-hw-test`, `machw.py autotest`, Cam Link capture). QEMU/
+3. **Hardware acceptance:** PowerBook G3 via macdbg
+   (MacDbgAgent; `mac-hw-test`, `machw.py autotest`, Cam Link capture). QEMU/
    DingusPPC (`os9-emu`) only when the Mac is off, and 8.6 before releases.
 
 ## Risks

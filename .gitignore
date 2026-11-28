@@ -22,7 +22,7 @@
 
 # Machine-specific settings and local references
 /local.env
-/machines.json
+/.macdbg/
 /MAC_OS9_GAME_DEVELOPMENT.md
 /resources/
 

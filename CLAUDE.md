@@ -15,7 +15,8 @@ before writing a Windows API shim from scratch.
 - Skills in `.claude/skills/`: `mana-re` (Ghidra/REA reconstruction),
   `mana-build`, `winref` (original under Wine + CDEmu), `mac-hw-test`,
   `os9-emu`, `mana-profile`.
-- MCPs: `classic-mac-hardware` (`.mcp.json`, PowerBook G3 deploy) and REA
+- MCPs: `macdbg` (`.mcp.json`, PowerBook G3 deploy/test via MacDbgAgent,
+  setup in `MAC_HARDWARE.md`) and REA
   (`mcp__rea__*`, user-level) for reverse engineering.
 - Machine-specific paths (toolchain, game data, CD image, emulator images)
   live only in the git-ignored `local.env` (template `local.env.example`).

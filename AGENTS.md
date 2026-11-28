@@ -29,9 +29,9 @@ for English.
 ## Toolchain and target platform
 
 Same as JA2 PPC: Retro68 (`powerpc-apple-macos`, GCC 16.1) is the only
-compiler for the PPC target; `LaunchAPPL` via the `classic-mac-hardware`
-MCP is the only deployment path to real hardware. Supported OS range Mac OS
-8.6 through 9.2.2 (version-gated APIs must be exercised on 8.6 as well).
+compiler for the PPC target; macdbg (MacDbgAgent on the Mac,
+`MAC_HARDWARE.md`) is the only deployment path to real hardware. Supported
+OS range Mac OS 8.6 through 9.2.2 (version-gated APIs must be exercised on 8.6 as well).
 Minimum hardware: PowerPC 604/120, 64 MB RAM, 800x600 thousands of colors.
 Acceptance machine: PowerBook G3 Lombard (Mac OS 9.2.2).
 
