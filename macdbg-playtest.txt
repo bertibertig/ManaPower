@@ -1,0 +1,36 @@
+# Mana PPC: game data needed for playtesting (German build)
+# Edit when the port starts needing more data: add it here (with the reason) in the same commit.
+# Format (macdbg project_playtest): one pattern per line, relative to the data root
+# (build bundle over the original game folder), case-insensitive; "Dir/" = whole folder;
+# "!" excludes; "#" comments. Every include line must match at least one file, otherwise
+# the playtest start reports the game data as incomplete.
+
+# Music: CD audio replacement (Platform/mci_cdaudio.c:83,149); FMV: Indeo 4 (amstream.cpp:315-320)
+Music/
+FMV/
+# Game data
+AI/
+Bitmaps/
+CFG/
+Creatures/
+Interface/
+Portraits/
+Realms/
+Sounds/
+SpeechBox/
+Sprites/
+Text/
+Wizards/
+CDROMDrive.cfg
+Nl.cfg
+options.cfg
+# Empty; the game writes Save\__temp.vas and save/brain.log, event.log there
+Save/
+
+# Never opened: release notes, sound designer's notes and backup (Sound.cpp:528 reads only Sounds.ini),
+# developer WinBatch scripts, .cur files (cursors come from bitmaps\cursors.bmp + cfg\cursors.cfg)
+!Readme.wri
+!Sounds/Readme.txt
+!Sounds/Origin of Sound Effects.doc
+!Sounds/sounds.bak
+!AI/*.wbt
